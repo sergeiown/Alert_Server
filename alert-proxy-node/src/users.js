@@ -134,6 +134,16 @@ function record(hashedId, route, version, country) {
     countHit(day, kyivHourNow(now), route);
 }
 
+function markActive(hashedId, version) {
+    const safeVersion = version && /^[0-9A-Za-z._-]{1,20}$/.test(version) ? version : null;
+    if (!safeVersion) return;
+    const now = Date.now();
+    const day = lib.kyivDateKey(new Date(now));
+    if (!pendingUsers.has(hashedId)) pendingUsers.set(hashedId, { firstSeen: now, firstDay: day, lastSeen: now, count: 0, version: safeVersion, country: null });
+    const dayKey = `${day}|${hashedId}`;
+    if (!pendingDays.has(dayKey)) pendingDays.set(dayKey, { day, id: hashedId, version: safeVersion });
+}
+
 async function recordRequest(ip, route, version, clientId) {
     record(await lib.hashClientIdentity(ip, clientId), route, version, geoip.lookup(ip));
 }
@@ -351,4 +361,4 @@ function getUserList() {
         }));
 }
 
-module.exports = { record, recordRequest, recordHit, notePeak, prune, getStats, getTotals, getRoutesToday, getUserList };
+module.exports = { record, markActive, recordRequest, recordHit, notePeak, prune, getStats, getTotals, getRoutesToday, getUserList };

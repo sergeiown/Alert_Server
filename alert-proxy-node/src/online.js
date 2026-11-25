@@ -29,8 +29,12 @@ function byVersion() {
     return result;
 }
 
+function entries() {
+    return [...clients.entries()].map(([id, entry]) => ({ id, version: entry.version }));
+}
+
 function count() {
     return clients.size;
 }
 
-module.exports = { open, byVersion, count };
+module.exports = { open, byVersion, count, entries };

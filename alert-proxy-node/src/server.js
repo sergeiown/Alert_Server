@@ -20,6 +20,7 @@ const occupied = require('./occupied');
 const publicApi = require('./publicApi');
 const perfStats = require('./perfStats');
 const online = require('./online');
+setInterval(() => online.entries().forEach((client) => users.markActive(client.id, client.version)), 60_000).unref();
 const webstats = require('./webstats');
 const config = require('./config');
 const logbook = require('./logbook');
