@@ -44,6 +44,21 @@ function missLogDecision(history, key) {
     return count === CHRONIC_MISSES ? 'chronic' : 'silent';
 }
 
+function serializeHistory(history) {
+    return Object.fromEntries([...history.entries()].map(([key, times]) => [key, times.slice(-20)]));
+}
+
+function restoreHistory(saved, now) {
+    const history = new Map();
+    if (!saved || typeof saved !== 'object') return history;
+    Object.entries(saved).forEach(([key, times]) => {
+        if (!Array.isArray(times)) return;
+        const recent = times.filter((at) => Number.isFinite(at) && now - at <= CHRONIC_WINDOW_MS);
+        if (recent.length) history.set(key, recent);
+    });
+    return history;
+}
+
 function pruneHistory(history, now) {
     history.forEach((times, key) => {
         const recent = times.filter((at) => now - at <= CHRONIC_WINDOW_MS);
@@ -52,4 +67,4 @@ function pruneHistory(history, now) {
     });
 }
 
-module.exports = { classifyWebhook, recordMiss, missLogDecision, pruneHistory, CHRONIC_WINDOW_MS, CHRONIC_MISSES };
+module.exports = { classifyWebhook, recordMiss, missLogDecision, pruneHistory, serializeHistory, restoreHistory, CHRONIC_WINDOW_MS, CHRONIC_MISSES };

@@ -107,7 +107,7 @@ const state = {
     ukraineAlarmBrokenSince: null,
     ukraineAlarmReregistering: false,
     ukraineAlarmEventTimes: [],
-    ukraineAlarmMissHistory: new Map(),
+    ukraineAlarmMissHistory: uaWebhookHealth.restoreHistory(store.get('ukraineAlarmMissHistory'), Date.now()),
     ukraineAlarmLastEventAt: 0,
     ukraineAlarmSnapshotInFlight: false,
     lastBroadcastActiveBody: null,
@@ -546,6 +546,7 @@ function settleUkraineAlarmUnconfirmed(now) {
         state.ukraineAlarmUnconfirmed.delete(key);
         state.ukraineAlarmMisses.push({ key, at: entry.at, kind: entry.kind });
         uaWebhookHealth.recordMiss(state.ukraineAlarmMissHistory, key, entry.at);
+        store.put('ukraineAlarmMissHistory', uaWebhookHealth.serializeHistory(state.ukraineAlarmMissHistory));
         if (entry.kind === 'level') return;
         const decision = uaWebhookHealth.missLogDecision(state.ukraineAlarmMissHistory, key);
         if (decision === 'silent') return;

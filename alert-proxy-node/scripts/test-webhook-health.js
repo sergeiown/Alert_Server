@@ -2,7 +2,7 @@
 // Licensed under the MIT License. See LICENSE for details.
 
 const assert = require('node:assert');
-const { classifyWebhook, recordMiss, missLogDecision, pruneHistory, CHRONIC_WINDOW_MS } = require('../src/uaWebhookHealth');
+const { classifyWebhook, recordMiss, missLogDecision, pruneHistory, serializeHistory, restoreHistory, CHRONIC_WINDOW_MS } = require('../src/uaWebhookHealth');
 
 const NOW = 1_800_000_000_000;
 const miss = (key) => ({ key, at: NOW - 60_000, kind: 'start' });
@@ -88,4 +88,20 @@ check('repeated misses of one key are logged twice, announced once as chronic, t
     assert.deepStrictEqual(decisions, ['log', 'log', 'chronic', 'silent', 'silent', 'silent']);
     recordMiss(history, '2:AIR', NOW);
     assert.strictEqual(missLogDecision(history, '2:AIR'), 'log');
+});
+
+check('the miss history survives a restart, so chronically silent keys stay silent', () => {
+    const now = Date.now();
+    const history = new Map();
+    ['a', 'b', 'c'].forEach((key) => [1, 2, 3].forEach((n) => recordMiss(history, key, now - n * 1000)));
+    const restored = restoreHistory(JSON.parse(JSON.stringify(serializeHistory(history))), now);
+    const verdict = classifyWebhook({ configured: true, misses: ['a', 'b', 'c'].map((key) => ({ key, kind: 'start' })), events: 10, history: restored, now });
+    assert.strictEqual(verdict.state, 'healthy');
+    assert.deepStrictEqual(verdict.silentKeys, ['a', 'b', 'c']);
+});
+
+check('history older than the chronic window is dropped on restore', () => {
+    const now = Date.now();
+    const restored = restoreHistory({ old: [now - CHRONIC_WINDOW_MS - 1000], fresh: [now - 1000], broken: 'x' }, now);
+    assert.deepStrictEqual([...restored.keys()], ['fresh']);
 });
