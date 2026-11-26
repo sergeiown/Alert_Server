@@ -376,6 +376,7 @@ async function main() {
     const KYIV_SCENE_FADE_MS = 450;
     const PRELOAD_RESTORE_DELAY_MS = 1500;
     const TILE_LOAD_TIMEOUT_MS = 5000;
+    const ZOOM_SETTLE_TILE_WAIT_MS = 900;
     const RESIZE_SETTLE_POLL_MS = 50;
     const RESIZE_SETTLE_STABLE_TICKS = 3;
     const RESIZE_SETTLE_TIMEOUT_MS = 1500;
@@ -412,14 +413,14 @@ async function main() {
         return typeof layer.getContainer === 'function' ? layer.getContainer() : layer.getElement();
     }
 
-    function waitForTilesLoaded(layer) {
+    function waitForTilesLoaded(layer, limitMs = TILE_LOAD_TIMEOUT_MS) {
         if (typeof layer.isLoading !== 'function' || !layer.isLoading()) return Promise.resolve();
 
         return new Promise((resolve) => {
             const timeoutId = setTimeout(() => {
                 layer.off('load', onLoad);
                 resolve();
-            }, TILE_LOAD_TIMEOUT_MS);
+            }, limitMs);
 
             function onLoad() {
                 clearTimeout(timeoutId);
@@ -433,8 +434,8 @@ async function main() {
         return [satelliteLayer, reliefLayer, detailLayer, detailLabelsLayer, kyivImageryLayer, kyivOsmLabelsLayer, kyivLabelsLayer].filter((layer) => layer && map.hasLayer(layer));
     }
 
-    function waitForAllTiles() {
-        return Promise.all(trackedTileLayers().map(waitForTilesLoaded));
+    function waitForAllTiles(limitMs) {
+        return Promise.all(trackedTileLayers().map((layer) => waitForTilesLoaded(layer, limitMs)));
     }
 
     function waitForImageLoaded(imgEl) {
@@ -593,7 +594,7 @@ async function main() {
         if (!zoomSettleOwned) return;
         const token = zoomSettleToken;
         await sleep(90);
-        await waitForAllTiles();
+        await waitForAllTiles(ZOOM_SETTLE_TILE_WAIT_MS);
         await sleep(70);
         if (token !== zoomSettleToken || sceneSwapping || !zoomSettleOwned) return;
         zoomSettleOwned = false;
