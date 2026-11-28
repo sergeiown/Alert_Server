@@ -52,6 +52,8 @@ server.listen(0, '127.0.0.1', async () => {
 
     const body = JSON.parse(kyiv.getResponse().body);
     assert.equal(body.source, 'primary');
+    assert.equal(kyiv.getStatusInfo().configured, true);
+    assert.equal(kyiv.getStatusInfo().reserveForSec, null);
     assert.equal(body.tracks.length, 1);
     const track = body.tracks[0];
     assert.equal(track.sourceChannels, undefined);
@@ -79,6 +81,8 @@ server.listen(0, '127.0.0.1', async () => {
     kyiv._rebuild();
     assert.equal(JSON.parse(kyiv.getResponse().body).source, 'reserve');
     assert.equal(kyiv.getStatusInfo().source, 'reserve');
+    kyiv._state.reserveSince = Date.now() - 20 * 60 * 1000;
+    assert.ok(kyiv.getStatusInfo().reserveForSec >= 20 * 60);
 
     console.log('kyiv tracks: ok');
     server.close();

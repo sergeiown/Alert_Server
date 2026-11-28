@@ -81,11 +81,13 @@ function getCounts() {
                 COALESCE(SUM(CASE WHEN level = 'error' AND t >= ? THEN 1 ELSE 0 END), 0) AS errors24h,
                 COALESCE(SUM(CASE WHEN level = 'warn' AND t >= ? THEN 1 ELSE 0 END), 0) AS warnings24h,
                 COUNT(*) AS total,
-                MIN(t) AS oldest
+                MIN(t) AS oldest,
+                MAX(CASE WHEN level = 'error' THEN id END) AS lastErrorId,
+                MAX(CASE WHEN level = 'warn' THEN id END) AS lastWarnId
              FROM log_events`
         )
         .get(since, since);
-    return { errors24h: row.errors24h, warnings24h: row.warnings24h, total: row.total, oldest: row.oldest, retentionDays: RETENTION_DAYS };
+    return { errors24h: row.errors24h, warnings24h: row.warnings24h, total: row.total, oldest: row.oldest, lastErrorId: row.lastErrorId ?? null, lastWarnId: row.lastWarnId ?? null, retentionDays: RETENTION_DAYS };
 }
 
 function prune() {

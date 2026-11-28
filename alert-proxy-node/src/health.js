@@ -23,17 +23,26 @@ const BACKUP_STALE_MS = 36 * 60 * 60 * 1000;
 const OCCUPIED_STALE_MS = 14 * 60 * 60 * 1000;
 const OCCUPIED_DATA_WARN_DAYS = 3;
 const OCCUPIED_DATA_CRIT_DAYS = 7;
+const KYIV_RESERVE_CRIT_SEC = 15 * 60;
+const RESOURCE_CODES = { load: 'resource-load', cpuPressure: 'resource-cpu-pressure', memory: 'resource-memory', swap: 'resource-swap', oom: 'resource-oom' };
 
 let previousLevels = new Map();
+
+function memoryUsedPercent(sys) {
+    const available = sys.resources ? sys.resources.availableBytes : null;
+    const total = sys.memory ? sys.memory.totalBytes : null;
+    if (available !== null && available !== undefined && total) return Math.round((1 - available / total) * 1000) / 10;
+    return sys.memory ? sys.memory.usedPercent : null;
+}
 const SEVERITY = { info: 0, warn: 1, crit: 2 };
 
 function evaluate(status, flags) {
     const issues = [];
-    const add = (level, code, message) => issues.push({ level, code, message });
+    const add = (level, code, message, data) => issues.push(data ? { level, code, message, data } : { level, code, message });
 
     if (flags.alertsConfigured) {
         if (status.active.currentError) {
-            add('crit', 'alertsinua-error', `alerts.in.ua returns ${status.active.currentError.status}`);
+            add('crit', 'alertsinua-error', `alerts.in.ua returns ${status.active.currentError.status}`, { status: status.active.currentError.status });
         } else if (status.active.cacheAgeMs === null || status.active.cacheAgeMs > ACTIVE_STALE_MS) {
             add('crit', 'alertsinua-stale', 'active alerts cache is stale');
         }
@@ -54,13 +63,13 @@ function evaluate(status, flags) {
     if (flags.ukraineAlarmConfigured && status.ukraineAlarm.webhook) {
         const webhook = status.ukraineAlarm.webhook;
         if (webhook.state === 'broken' && webhook.brokenSince && Date.now() - webhook.brokenSince >= WEBHOOK_BROKEN_REPORT_MS) {
-            add('crit', 'ukrainealarm-webhook', `UkraineAlarm webhook looks broken (${webhook.missesLast30Min} missed events in 30 min), relying on snapshots`);
+            add('crit', 'ukrainealarm-webhook', `UkraineAlarm webhook looks broken (${webhook.missesLast30Min} missed events in 30 min), relying on snapshots`, { misses: webhook.missesLast30Min });
         }
 
         const reRegister = webhook.reRegister;
         if (reRegister && reRegister.lastAt && Date.now() - reRegister.lastAt < REREGISTER_REPORT_MS) {
             if (!reRegister.lastOk && reRegister.lastStatus !== null) {
-                add('warn', 'ukrainealarm-webhook-reregister-failed', `UkraineAlarm webhook re-registration failed (status ${reRegister.lastStatus})`);
+                add('warn', 'ukrainealarm-webhook-reregister-failed', `UkraineAlarm webhook re-registration failed (status ${reRegister.lastStatus})`, { status: reRegister.lastStatus });
             }
         }
     }
@@ -75,7 +84,7 @@ function evaluate(status, flags) {
             if (officialNotOk.length === 2) {
                 add('crit', 'merged-official-down', 'both alerts.in.ua and UkraineAlarm are not fresh, merged stream is degraded');
             } else if (notOk.length) {
-                add('warn', 'merged-degraded', `merged alert stream is degraded: ${notOk.map(([key, source]) => `${key} ${source.state}`).join(', ')}`);
+                add('warn', 'merged-degraded', `merged alert stream is degraded: ${notOk.map(([key, source]) => `${key} ${source.state}`).join(', ')}`, { sources: notOk.map(([key, source]) => ({ key, state: source.state })) });
             }
         }
     }
@@ -92,26 +101,43 @@ function evaluate(status, flags) {
         add('warn', 'occupied-stale', 'Occupied territory data (DeepState) is stale');
     } else if (status.occupied.dataAgeDays !== null && status.occupied.dataAgeDays >= OCCUPIED_DATA_WARN_DAYS) {
         const level = status.occupied.dataAgeDays >= OCCUPIED_DATA_CRIT_DAYS ? 'crit' : 'warn';
-        add(level, 'occupied-data-old', `DeepState mirror has not published a new file for ${status.occupied.dataAgeDays} days (latest ${status.occupied.date})`);
+        add(level, 'occupied-data-old', `DeepState mirror has not published a new file for ${status.occupied.dataAgeDays} days (latest ${status.occupied.date})`, { days: status.occupied.dataAgeDays, date: status.occupied.date });
+    }
+
+    const kyiv = status.kyiv;
+    if (kyiv && kyiv.configured === false) {
+        add('info', 'kyiv-no-source', 'Kyiv monitoring source is not configured, the Kyiv view uses Neptun');
+    } else if (kyiv && kyiv.source === 'reserve') {
+        const seconds = kyiv.reserveForSec ?? null;
+        const level = seconds !== null && seconds >= KYIV_RESERVE_CRIT_SEC ? 'crit' : 'warn';
+        const reason = kyiv.error ? `source error: ${kyiv.error}` : kyiv.sourceStale ? 'parser reports stale data' : kyiv.health === 'bad' ? 'parser health is bad' : 'no fresh data';
+        add(level, 'kyiv-reserve', `Kyiv view runs on the Neptun reserve (${reason})`, { minutes: seconds === null ? null : Math.floor(seconds / 60), error: kyiv.error || null, sourceStale: Boolean(kyiv.sourceStale), health: kyiv.health || null });
     }
 
     const sys = status.system;
     const checkResource = (code, label, percent, warnAt, critAt) => {
-        if (percent >= critAt) add('crit', code, `${label} at ${percent}%`);
-        else if (percent >= warnAt) add('warn', code, `${label} at ${percent}%`);
+        if (percent === null || percent === undefined || !Number.isFinite(percent)) return;
+        if (percent >= critAt) add('crit', code, `${label} at ${percent}%`, { percent });
+        else if (percent >= warnAt) add('warn', code, `${label} at ${percent}%`, { percent });
     };
     checkResource('cpu', 'CPU', sys.cpuAveragePercent, RESOURCE_WARN_PERCENT, RESOURCE_CRIT_PERCENT);
-    checkResource('memory', 'memory', sys.memory.usedPercent, RESOURCE_WARN_PERCENT, RESOURCE_CRIT_PERCENT);
-    checkResource('disk', 'disk', sys.disk.usedPercent, RESOURCE_WARN_PERCENT, RESOURCE_CRIT_PERCENT);
+    checkResource('memory', 'memory', memoryUsedPercent(sys), RESOURCE_WARN_PERCENT, RESOURCE_CRIT_PERCENT);
+    if (sys.disk) checkResource('disk', 'disk', sys.disk.usedPercent, RESOURCE_WARN_PERCENT, RESOURCE_CRIT_PERCENT);
+    (sys.resourceWarnings || []).forEach((warning) => {
+        const code = RESOURCE_CODES[warning.key];
+        if (!code || (code === 'resource-memory' && issues.some((issue) => issue.code === 'memory'))) return;
+        add('warn', code, `${warning.key} ${warning.value} over the limit ${warning.limit}`, { value: warning.value, limit: warning.limit });
+    });
     const risk = sys.idleRisk;
     if (risk && risk.state === 'at-risk') {
         add(
             'warn',
             'idle-risk',
-            `Oracle may reclaim this server as idle: CPU p95 ${risk.cpuP95}%, memory ${risk.memoryMean}%, network ${risk.networkMean === null ? 'n/a' : risk.networkMean + '%'} (all below ${risk.threshold}% over ${risk.windowDays} days)`
+            `Oracle may reclaim this server as idle: CPU p95 ${risk.cpuP95}%, memory ${risk.memoryMean}%, network ${risk.networkMean === null ? 'n/a' : risk.networkMean + '%'} (all below ${risk.threshold}% over ${risk.windowDays} days)`,
+            { cpuP95: risk.cpuP95, memoryMean: risk.memoryMean, networkMean: risk.networkMean, threshold: risk.threshold, windowDays: risk.windowDays }
         );
     } else if (risk && risk.state === 'safe' && risk.thin) {
-        add('info', 'idle-margin', `The Oracle idle check passes only through ${risk.saving.join(', ')} and the margin above ${risk.threshold}% is thin`);
+        add('info', 'idle-margin', `The Oracle idle check passes only through ${risk.saving.join(', ')} and the margin above ${risk.threshold}% is thin`, { saving: risk.saving, threshold: risk.threshold });
     }
 
     if (sys.process && sys.process.heapLimitBytes) {
@@ -141,4 +167,4 @@ function logTransitions(issues) {
     previousLevels = current;
 }
 
-module.exports = { evaluate, logTransitions };
+module.exports = { evaluate, logTransitions, memoryUsedPercent };

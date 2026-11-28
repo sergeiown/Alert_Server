@@ -1144,6 +1144,7 @@ function buildStatus() {
                 date: uniqueCounts.date,
                 allTime: uniqueCounts.allTime,
                 today: uniqueCounts.today,
+                newToday: uniqueCounts.newToday,
                 history: store.get('uniqueUsersHistory') || [],
             },
             system: system.getSystemMetrics(),

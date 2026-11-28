@@ -17,7 +17,17 @@ const state = {
     health: null,
     body: null,
     builtAt: 0,
+    reserveSince: null,
+    peak: { date: null, max: 0 },
 };
+
+const kyivDay = (date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(date);
+
+function notePeak(count, now) {
+    const day = kyivDay(new Date(now));
+    if (state.peak.date !== day) state.peak = { date: day, max: 0 };
+    if (count > state.peak.max) state.peak.max = count;
+}
 
 let tracksTimer = null;
 let feedTimer = null;
@@ -62,9 +72,16 @@ function sourceUsable(now = Date.now()) {
     return !(state.health && state.health.level === 'bad');
 }
 
+function currentUsable(now = Date.now()) {
+    const usable = sourceUsable(now);
+    if (usable) state.reserveSince = null;
+    else if (state.reserveSince === null) state.reserveSince = now;
+    return usable;
+}
+
 function rebuild() {
     const now = Date.now();
-    const usable = sourceUsable(now);
+    const usable = currentUsable(now);
     const t = state.tracks || {};
     const payload = {
         source: usable ? 'primary' : 'reserve',
@@ -83,6 +100,7 @@ async function pollTracks() {
     try {
         const data = await getJson('/tracks');
         state.tracks = data;
+        notePeak(Array.isArray(data.published) ? data.published.length : 0, Date.now());
         state.sourceStale = Boolean(data.stale);
         state.health = data.health || null;
         state.fetchedAt = Date.now();
@@ -128,13 +146,17 @@ function getResponse() {
 
 function getStatusInfo() {
     const now = Date.now();
+    const usable = currentUsable(now);
     return {
-        source: sourceUsable(now) ? 'primary' : 'reserve',
+        configured: Boolean(SOURCE_URL),
+        source: usable ? 'primary' : 'reserve',
+        reserveForSec: usable ? null : Math.round((now - state.reserveSince) / 1000),
         fetchedAgoSec: state.fetchedAt ? Math.round((now - state.fetchedAt) / 1000) : null,
         error: state.error,
         sourceStale: state.sourceStale,
         health: state.health ? state.health.level : null,
         tracks: state.tracks && Array.isArray(state.tracks.published) ? state.tracks.published.length : 0,
+        tracksPeakToday: state.peak.date === kyivDay(new Date(now)) ? state.peak.max : 0,
     };
 }
 

@@ -1,0 +1,82 @@
+// Copyright (c) 2024-2026 Serhii I. Myshko
+// Licensed under the MIT License. See LICENSE for details.
+
+const assert = require('node:assert');
+const { evaluate, memoryUsedPercent } = require('../src/health');
+
+function check(name, fn) {
+    fn();
+    console.log(`PASS: ${name}`);
+}
+
+const GB = 1024 * 1024 * 1024;
+
+function healthyStatus() {
+    return {
+        active: { currentError: null, cacheAgeMs: 1000, percentOfSoftLimit: 10 },
+        ukraineAlarm: { snapshotAgeMs: 1000, webhook: null },
+        merged: null,
+        neptun: { stream: { connected: true, lastMessageAgeMs: 1000 }, alerts: { currentError: null, cacheAgeMs: 1000 } },
+        occupied: { cacheAgeMs: 1000, dataAgeDays: 0, date: '20261128' },
+        kyiv: { configured: true, source: 'primary', reserveForSec: null, error: null, sourceStale: false, health: 'ok' },
+        system: {
+            cpuAveragePercent: 10,
+            memory: { totalBytes: 2 * GB, usedPercent: 95 },
+            resources: { availableBytes: 1.2 * GB },
+            disk: { usedPercent: 40 },
+            idleRisk: null,
+            process: null,
+            resourceWarnings: [],
+        },
+        backup: { ageMs: 1000 },
+    };
+}
+
+const flags = { alertsConfigured: true, ukraineAlarmConfigured: true };
+const codes = (issues) => issues.map((issue) => issue.code).sort();
+
+check('a healthy server has no issues and memory counts available bytes, not free bytes', () => {
+    const status = healthyStatus();
+    assert.deepStrictEqual(evaluate(status, flags), []);
+    assert.strictEqual(memoryUsedPercent(status.system), 40);
+});
+
+check('a missing disk reading does not break the status', () => {
+    const status = healthyStatus();
+    status.system.disk = null;
+    assert.doesNotThrow(() => evaluate(status, flags));
+    assert.deepStrictEqual(evaluate(status, flags), []);
+});
+
+check('memory falls back to the plain used percent without meminfo', () => {
+    const status = healthyStatus();
+    status.system.resources = { availableBytes: null };
+    const issue = evaluate(status, flags).find((i) => i.code === 'memory');
+    assert.strictEqual(issue.level, 'crit');
+    assert.strictEqual(issue.data.percent, 95);
+});
+
+check('the Kyiv reserve is a warning first and critical after 15 minutes', () => {
+    const status = healthyStatus();
+    status.kyiv = { configured: true, source: 'reserve', reserveForSec: 120, error: 'HTTP 500', sourceStale: false, health: null };
+    const early = evaluate(status, flags).find((i) => i.code === 'kyiv-reserve');
+    assert.strictEqual(early.level, 'warn');
+    assert.strictEqual(early.data.minutes, 2);
+    assert.strictEqual(early.data.error, 'HTTP 500');
+    status.kyiv.reserveForSec = 16 * 60;
+    assert.strictEqual(evaluate(status, flags).find((i) => i.code === 'kyiv-reserve').level, 'crit');
+    status.kyiv = { configured: false, source: 'reserve', reserveForSec: 9999 };
+    assert.deepStrictEqual(evaluate(status, flags).map((i) => [i.level, i.code]), [['info', 'kyiv-no-source']]);
+});
+
+check('resource warnings become health issues without doubling the memory one', () => {
+    const status = healthyStatus();
+    status.system.resourceWarnings = [
+        { key: 'swap', value: 600, limit: 500 },
+        { key: 'oom', value: 1, limit: 0 },
+        { key: 'memory', value: 100, limit: 300 },
+    ];
+    assert.deepStrictEqual(codes(evaluate(status, flags)), ['resource-memory', 'resource-oom', 'resource-swap']);
+    status.system.resources.availableBytes = 0.1 * GB;
+    assert.deepStrictEqual(codes(evaluate(status, flags)), ['memory', 'resource-oom', 'resource-swap']);
+});

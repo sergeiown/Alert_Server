@@ -229,7 +229,7 @@ function getTotals() {
     safeFlush();
     const today = lib.kyivDateKey(new Date());
     const one = (sql, ...params) => db.prepare(sql).get(...params);
-    return { date: today, allTime: one('SELECT COUNT(*) AS c FROM users').c, today: one('SELECT COUNT(*) AS c FROM user_days WHERE day = ?', today).c };
+    return { date: today, allTime: one('SELECT COUNT(*) AS c FROM users').c, today: one('SELECT COUNT(*) AS c FROM user_days WHERE day = ?', today).c, newToday: one('SELECT COUNT(*) AS c FROM users WHERE first_day = ?', today).c };
 }
 
 function getRoutesToday(limit = 8) {
