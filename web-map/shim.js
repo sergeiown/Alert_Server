@@ -362,6 +362,12 @@
         },
     };
 
+    function reloadKeepingMode() {
+        const kyiv = Boolean(document.querySelector('.kyiv-mode-active'));
+        history.replaceState(null, '', location.pathname + location.search + (kyiv ? '#kyiv' : ''));
+        location.reload();
+    }
+
     window.alertMapWeb = {
         setThreatSelectHandler: (handler) => {
             threatSelectHandler = handler;
@@ -373,13 +379,13 @@
             try {
                 localStorage.setItem(THEME_KEY, next);
             } catch (err) {}
-            location.reload();
+            reloadKeepingMode();
         },
         setLanguage (next) {
             try {
                 localStorage.setItem(LANGUAGE_KEY, next);
             } catch (err) {}
-            location.reload();
+            reloadKeepingMode();
         },
         ready,
         whenMapReady (listener) {

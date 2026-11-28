@@ -24,16 +24,18 @@
               alertsNote: 'merged on the server and pushed to this page as soon as they change.',
               neptunLine: 'Threat data:',
               neptunNote: 'Data: Air alert map',
+              kyivLine: 'Threats over Kyiv:',
+              kyivNote: 'our own monitoring of public reports by monitoring services, processed on the project server; NEPTUN steps in as a backup if it goes quiet.',
               frontLine: 'Front line: open data from',
               frontNote: 'read from a public GitHub mirror of the DeepStateMap.live data, updated daily.',
               mapTitle: 'Map',
               mapText:
-                  'Region and district boundaries come from slawomirmatuszak/ukrainian_geodata (CC BY 4.0), the river outline from Natural Earth (public domain), the map engine is Leaflet (BSD-2-Clause).',
+                  'Streets, water and place names come from OpenStreetMap (ODbL) via Protomaps, ground colours from ESA WorldCover (CC BY 4.0), relief shading from Mapzen, region and district boundaries from slawomirmatuszak/ukrainian_geodata (CC BY 4.0), the river outline from Natural Earth (public domain). The map engine is Leaflet (BSD-2-Clause), the font is IBM Plex (OFL). All map files are served from the project server, so no third-party service sees who opens the map.',
               privacyTitle: 'Privacy',
               privacyText:
                   'No cookies and no trackers. Your language, theme and layer choices are kept only in your browser. IP addresses are not written to logs or a database; they are held briefly in memory only to limit abusive request rates. Only anonymous per-page counters are kept.',
               openSourceTitle: 'Open source',
-              openSourceText: 'The code of this map and its server is open:',
+              openSourceText: 'The code of this map and its server is open (the Kyiv monitoring itself is not):',
               close: 'Close',
               updateAvailable: 'A new version of the map is available',
               updateAction: 'Update',
@@ -54,16 +56,18 @@
               alertsNote: 'зводяться на сервері й надсилаються на цю сторінку одразу, щойно змінюються.',
               neptunLine: 'Дані про загрози:',
               neptunNote: 'Дані: Карта повітряних тривог',
+              kyivLine: 'Загрози над Києвом:',
+              kyivNote: 'власний моніторинг публічних повідомлень моніторингових служб, обробляється на сервері проєкту; якщо він замовкне, на заміну автоматично стає NEPTUN.',
               frontLine: 'Лінія фронту: відкриті дані',
               frontNote: 'береться з публічного дзеркала даних DeepStateMap.live на GitHub, оновлюється щодня.',
               mapTitle: 'Мапа',
               mapText:
-                  'Кордони областей і районів - з slawomirmatuszak/ukrainian_geodata (CC BY 4.0), контур річки - з Natural Earth (суспільне надбання), рушій мапи - Leaflet (BSD-2-Clause).',
+                  'Вулиці, вода й назви - з OpenStreetMap (ODbL) через Protomaps, кольори поверхні - з ESA WorldCover (CC BY 4.0), тіні рельєфу - з Mapzen, кордони областей і районів - з slawomirmatuszak/ukrainian_geodata (CC BY 4.0), контур річки - з Natural Earth (суспільне надбання). Рушій мапи - Leaflet (BSD-2-Clause), шрифт - IBM Plex (OFL). Усі файли мапи віддає сервер проєкту, тож жоден сторонній сервіс не бачить, хто її відкриває.',
               privacyTitle: 'Приватність',
               privacyText:
                   'Без cookies і трекерів. Вибір мови, теми та шарів зберігається лише у вашому браузері. IP-адреси не записуються в журнали чи базу даних; вони короткочасно лишаються в пам’яті лише для обмеження надмірної частоти запитів. Зберігаються тільки знеособлені лічильники за сторінками.',
               openSourceTitle: 'Відкритий код',
-              openSourceText: 'Код цієї мапи та її сервера відкритий:',
+              openSourceText: 'Код цієї мапи та її сервера відкритий (крім самого моніторингу Києва):',
               close: 'Закрити',
               updateAvailable: 'Доступна нова версія мапи',
               updateAction: 'Оновити',
@@ -255,6 +259,9 @@
 
         if (features.threats) {
             dataList.appendChild(el('li', {}, [`${text.neptunLine} `, link('https://neptun.in.ua/', 'NEPTUN'), ` (${text.neptunNote} - NEPTUN)`]));
+        }
+        if (features.kyiv) {
+            dataList.appendChild(el('li', {}, [`${text.kyivLine} ${text.kyivNote}`]));
         }
         if (features.occupied) {
             dataList.appendChild(el('li', {}, [`${text.frontLine} `, link('https://deepstatemap.live/', 'DeepStateMap.live'), ` - ${text.frontNote}`]));
