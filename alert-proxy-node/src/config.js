@@ -16,6 +16,7 @@ const UKRAINEALARM_WEBHOOK_PATH = process.env.UKRAINEALARM_WEBHOOK_PATH || '';
 const PUBLIC_API_ENABLED = process.env.PUBLIC_API_ENABLED !== 'false';
 const PUBLIC_THREATS_ENABLED = process.env.PUBLIC_THREATS_ENABLED === 'true';
 const PUBLIC_OCCUPIED_ENABLED = process.env.PUBLIC_OCCUPIED_ENABLED === 'true';
+const PUBLIC_KYIV_ENABLED = process.env.PUBLIC_KYIV_ENABLED === 'true';
 const PUBLIC_ORIGIN = process.env.PUBLIC_ORIGIN || 'https://alert-proxy-ua.duckdns.org';
 const PUBLIC_WS_MAX = Number(process.env.PUBLIC_WS_MAX) || 2000;
 const CLIENT_MIN_VERSION = process.env.CLIENT_MIN_VERSION || '';
@@ -36,6 +37,7 @@ module.exports = {
     UKRAINEALARM_WEBHOOK_PATH,
     PUBLIC_API_ENABLED,
     PUBLIC_THREATS_ENABLED,
+    PUBLIC_KYIV_ENABLED,
     PUBLIC_OCCUPIED_ENABLED,
     PUBLIC_ORIGIN,
     PUBLIC_WS_MAX,

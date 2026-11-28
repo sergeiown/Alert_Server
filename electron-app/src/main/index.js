@@ -34,6 +34,7 @@ const { startForecastWatcher } = require('./services/forecastWatcher');
 const { startOccupiedTerritoryRefresh } = require('./services/occupiedTerritoryStore');
 const { startWeaponStatsRefresh } = require('./services/weaponStatsStore');
 const { startNeptunThreatsTracking } = require('./services/neptunThreatsStore');
+const { startKyivTracksTracking } = require('./services/kyivTracksStore');
 const { installHandlers } = require('./services/crashRestart');
 const { startConnectivityMonitor } = require('./services/connectivityMonitor');
 const { delayedCheckForUpdates } = require('./services/updater');
@@ -98,6 +99,7 @@ app.whenReady().then(() => {
     startWeaponStatsRefresh();
     removeLegacyLocalData();
     startNeptunThreatsTracking();
+    startKyivTracksTracking();
 
     let forecastWatcherStarted = false;
     const UNCHANGED_LOG_INTERVAL_MS = 10 * 60 * 1000;

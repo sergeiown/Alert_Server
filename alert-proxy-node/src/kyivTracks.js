@@ -1,0 +1,146 @@
+// Copyright (c) 2024-2026 Serhii I. Myshko
+// Licensed under the MIT License. See LICENSE for details.
+
+const SOURCE_URL = process.env.KYIV_SOURCE_URL || '';
+const TRACKS_POLL_MS = 5 * 1000;
+const FEED_POLL_MS = 15 * 1000;
+const FETCH_TIMEOUT_MS = 4 * 1000;
+const STALE_MS = 90 * 1000;
+
+const state = {
+    tracks: null,
+    feed: [],
+    fetchedAt: 0,
+    feedFetchedAt: 0,
+    error: null,
+    sourceStale: true,
+    health: null,
+    body: null,
+    builtAt: 0,
+};
+
+let tracksTimer = null;
+let feedTimer = null;
+
+function log(message) {
+    console.log(`[kyiv] ${message}`);
+}
+
+const pick = (obj, keys) => {
+    const out = {};
+    for (const key of keys) if (obj && obj[key] !== undefined) out[key] = obj[key];
+    return out;
+};
+
+const TRACK_KEYS = ['id', 'ref', 'type', 'region', 'district', 'locality', 'lat', 'lon', 'heading', 'uncertaintyKm', 'positionQuality', 'lifecycle', 'status', 'updatedAt', 'confirmedAt', 'createdAt', 'count', 'jet', 'isGroup', 'groupSize', 'groupPart', 'groupCount', 'altitudeM', 'altitudeLevel', 'altitudeTrend', 'weaponClass', 'weaponName', 'origin', 'sourceCount', 'independentSources', 'softAnchor', 'noPlace', 'destination', 'forecast', 'zone', 'areaOnly', 'advisory'];
+
+function cleanTrack(t) {
+    const track = pick(t, TRACK_KEYS);
+    track.fixes = Array.isArray(t.fixes) ? t.fixes.map((f) => pick(f, ['t', 'lat', 'lon', 'uncertaintyKm'])) : [];
+    if (t.motion) track.motion = pick(t.motion, ['speedKmh', 'speedBasis', 'headingDeg', 'headingSource', 'state', 'displacementKm']);
+    if (t.estimatedNow) track.estimatedNow = pick(t.estimatedNow, ['lat', 'lon', 'ageSec', 'factor', 'moved']);
+    if (t.category) track.category = pick(t.category, ['key', 'family', 'model', 'flags']);
+    if (t.scope) track.scope = pick(t.scope, ['reason', 'distanceKm']);
+    if (t.doubt) track.doubt = pick(t.doubt, ['quietMinutes']);
+    return track;
+}
+
+const cleanWarning = (w) => pick(w, ['type', 'origin', 'firstAt', 'lastAt', 'sourceCount', 'circle']);
+
+const FEED_KEYS = ['id', 'at', 'kind', 'state', 'noPlace', 'sources', 'ref', 'category', 'count', 'place', 'motion', 'side', 'etaMin', 'warnType', 'origin'];
+const cleanFeedItem = (item) => pick(item, FEED_KEYS);
+
+async function getJson(pathname) {
+    const response = await fetch(`${SOURCE_URL}${pathname}`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+}
+
+function sourceUsable(now = Date.now()) {
+    if (!state.tracks || now - state.fetchedAt > STALE_MS) return false;
+    if (state.sourceStale) return false;
+    return !(state.health && state.health.level === 'bad');
+}
+
+function rebuild() {
+    const now = Date.now();
+    const usable = sourceUsable(now);
+    const t = state.tracks || {};
+    const payload = {
+        source: usable ? 'primary' : 'reserve',
+        updatedAt: t.updatedAt || null,
+        fetchedAt: state.fetchedAt ? new Date(state.fetchedAt).toISOString() : null,
+        tracks: usable ? (t.published || []).map(cleanTrack) : [],
+        warnings: usable ? (t.warnings || []).map(cleanWarning) : [],
+        lostIds: usable ? t.lostIds || [] : [],
+        feed: usable ? state.feed.map(cleanFeedItem) : [],
+    };
+    state.body = JSON.stringify(payload);
+    state.builtAt = now;
+}
+
+async function pollTracks() {
+    try {
+        const data = await getJson('/tracks');
+        state.tracks = data;
+        state.sourceStale = Boolean(data.stale);
+        state.health = data.health || null;
+        state.fetchedAt = Date.now();
+        if (state.error) log('source is back');
+        state.error = null;
+    } catch (error) {
+        if (!state.error) log(`tracks fetch failed: ${error.message}`);
+        state.error = error.message;
+    }
+    rebuild();
+}
+
+async function pollFeed() {
+    try {
+        const data = await getJson('/feed');
+        state.feed = Array.isArray(data.items) ? data.items : [];
+        state.feedFetchedAt = Date.now();
+        rebuild();
+    } catch (error) {
+        if (!state.error) log(`feed fetch failed: ${error.message}`);
+    }
+}
+
+function start() {
+    if (tracksTimer) return;
+    if (!SOURCE_URL) {
+        log('no source configured, Kyiv data stays on the backup source');
+        rebuild();
+        return;
+    }
+    pollTracks();
+    pollFeed();
+    tracksTimer = setInterval(pollTracks, TRACKS_POLL_MS);
+    feedTimer = setInterval(pollFeed, FEED_POLL_MS);
+    tracksTimer.unref?.();
+    feedTimer.unref?.();
+}
+
+function getResponse() {
+    if (!state.body || Date.now() - state.builtAt > TRACKS_POLL_MS * 3) rebuild();
+    return { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, body: state.body };
+}
+
+function getStatusInfo() {
+    const now = Date.now();
+    return {
+        source: sourceUsable(now) ? 'primary' : 'reserve',
+        fetchedAgoSec: state.fetchedAt ? Math.round((now - state.fetchedAt) / 1000) : null,
+        error: state.error,
+        sourceStale: state.sourceStale,
+        health: state.health ? state.health.level : null,
+        tracks: state.tracks && Array.isArray(state.tracks.published) ? state.tracks.published.length : 0,
+    };
+}
+
+function getPublicResponse() {
+    const result = getResponse();
+    return { ...result, headers: { ...result.headers, 'X-Content-Type-Options': 'nosniff' } };
+}
+
+module.exports = { start, getResponse, getPublicResponse, getStatusInfo, cleanTrack, cleanWarning, cleanFeedItem, _state: state, _rebuild: rebuild };

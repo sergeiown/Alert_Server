@@ -7,6 +7,7 @@ const ScreenshotControl = L.Control.extend({
     options: { position: 'topleft' },
     onAdd: function (map) {
         const container = L.DomUtil.create('div', 'leaflet-bar leaflet-control leaflet-control-screenshot-wrapper');
+        L.DomEvent.disableClickPropagation(container);
         const link = L.DomUtil.create('a', 'leaflet-control-screenshot', container);
         link.href = '#';
         link.title = this.options.title;

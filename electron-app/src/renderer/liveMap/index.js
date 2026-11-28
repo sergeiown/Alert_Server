@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE for details.
 
 import { startNeptunLayer } from './neptun.js';
+import { startKyivThreatsLayer } from './kyivThreats.js';
 import { addRiversLayer } from './rivers.js';
 import { addLabelsLayer } from './labelsLayer.js';
 import { addRegionStatusLayer } from './regionStatus.js';
@@ -10,6 +11,7 @@ import { ready as alertedRegionsReady, refresh as refreshAlertedRegions } from '
 import { startStatusBar } from './statusBar.js';
 import { addScreenshotControl } from './screenshot.js';
 import { KYIV_RAION_BORDERS } from './kyivRaionBorders.js';
+import { CITY_BORDERS } from './cityBorders.js';
 import { OBLAST_BORDERS } from './oblastBorders.js';
 import { RAION_MIN_ZOOM } from './zoomTiers.js';
 import { RAION_BORDERS } from './raionBorders.js';
@@ -25,30 +27,41 @@ const UKRAINE_BOUNDS = [
     [52.380834, 40.220623],
 ];
 
+const KYIV_VIEW_CENTER = [50.4, 30.525];
+const KYIV_VIEW_RADIUS_KM = 38;
+const KYIV_MASK_INNER_KM = 28;
+const KYIV_MASK_FADE_STEPS = 40;
+const KYIV_FEED_SHIFT_MAX_PX = 240;
+const KYIV_TILE_BOUNDS = [
+    [50.058, 29.99],
+    [50.742, 31.06],
+];
+
+function circleRing(center, radiusKm, steps = 180) {
+    const [lat, lon] = center;
+    const dLat = radiusKm / 111.32;
+    const dLon = radiusKm / (111.32 * Math.cos((lat * Math.PI) / 180));
+    const out = [];
+    for (let i = 0; i < steps; i += 1) {
+        const angle = (i / steps) * 2 * Math.PI;
+        out.push([lat + dLat * Math.sin(angle), lon + dLon * Math.cos(angle)]);
+    }
+    return out;
+}
+
 function computeKyivBounds() {
-    let minLat = 90;
-    let maxLat = -90;
-    let minLng = 180;
-    let maxLng = -180;
-
-    Object.values(KYIV_RAION_BORDERS).forEach((ring) => {
-        ring.forEach(([lat, lng]) => {
-            minLat = Math.min(minLat, lat);
-            maxLat = Math.max(maxLat, lat);
-            minLng = Math.min(minLng, lng);
-            maxLng = Math.max(maxLng, lng);
-        });
-    });
-
+    const ring = circleRing(KYIV_VIEW_CENTER, KYIV_VIEW_RADIUS_KM);
+    const lats = ring.map((p) => p[0]);
+    const lons = ring.map((p) => p[1]);
     return [
-        [minLat, minLng],
-        [maxLat, maxLng],
+        [Math.min(...lats), Math.min(...lons)],
+        [Math.max(...lats), Math.max(...lons)],
     ];
 }
 
 const KYIV_BOUNDS = computeKyivBounds();
 
-const KYIV_TILES_URL = 'https://alert-proxy-ua.duckdns.org/live/tiles/kyiv.pmtiles';
+const KYIV_TILES_URL = 'https://alert-proxy-ua.duckdns.org/live/tiles/kyiv-wide.pmtiles';
 const DETAIL_TILES_URL = 'https://alert-proxy-ua.duckdns.org/live/tiles/ukraine-lite.pmtiles';
 const PLACES_TILES_URL = 'https://alert-proxy-ua.duckdns.org/live/tiles/ukraine-places.pmtiles';
 const SATELLITE_TILES_URL = 'https://alert-proxy-ua.duckdns.org/live/tiles/landcover.pmtiles';
@@ -181,6 +194,8 @@ async function main() {
     });
 
     let kyivModeActive = false;
+    let kyivFeedShown = true;
+    let syncThreatAttribution = () => {};
     function applyBaseFit() {
         map.stop();
         map.setMinZoom(MAP_MIN_ZOOM);
@@ -188,10 +203,19 @@ async function main() {
         map.setMaxBounds(null);
         const bounds = kyivModeActive ? KYIV_BOUNDS : UKRAINE_BOUNDS;
 
-        const fitPadding = kyivModeActive ? [0, 0] : window.alertServerLiveMap.fitPadding || [0, 0];
-        map.fitBounds(bounds, { animate: false, padding: fitPadding });
+        const kyivInsets = kyivModeActive && window.alertServerLiveMap.kyivFitInsets ? window.alertServerLiveMap.kyivFitInsets() : null;
+        if (kyivInsets) {
+            map.fitBounds(bounds, { animate: false, paddingTopLeft: kyivInsets.topLeft, paddingBottomRight: kyivInsets.bottomRight });
+        } else if (kyivModeActive) {
+            const size = map.getSize();
+            const spare = kyivFeedShown ? Math.max(0, Math.min(KYIV_FEED_SHIFT_MAX_PX, size.x - size.y)) : 0;
+            map.fitBounds(bounds, { animate: false, paddingTopLeft: [0, 0], paddingBottomRight: [spare, 0] });
+        } else {
+            map.fitBounds(bounds, { animate: false, padding: window.alertServerLiveMap.fitPadding || [0, 0] });
+        }
         map.setMaxZoom(kyivModeActive ? KYIV_MAX_ZOOM : UKRAINE_MAX_ZOOM);
         map.setMinZoom(map.getZoom());
+        if (kyivModeActive) map.setMaxBounds(L.latLngBounds(KYIV_BOUNDS).extend(map.getBounds()).pad(0.02));
     }
 
     function fitAndLockMinZoom() {
@@ -214,7 +238,7 @@ async function main() {
     const kyivLanguage = settings.language === 'English' ? 'en' : 'uk';
     const kyivImageryLayer = window.alertOsmBasemap.create({
         url: kyivTilesUrl,
-        bounds: L.latLngBounds(KYIV_BOUNDS).pad(0.15),
+        bounds: L.latLngBounds(KYIV_TILE_BOUNDS),
         dark: isDarkMap,
         satellite: SATELLITE_BASEMAP,
         boundaries: !SATELLITE_BASEMAP,
@@ -223,7 +247,7 @@ async function main() {
         attribution: `<span class="attr-item"><a href="#" id="osmAttribution">${strings.liveMapOsmAttribution}</a></span>`,
     });
     const kyivOsmLabelsLayer = SATELLITE_BASEMAP
-        ? window.alertOsmBasemap.create({ url: kyivTilesUrl, bounds: L.latLngBounds(KYIV_BOUNDS).pad(0.15), dark: isDarkMap, satellite: true, lang: kyivLanguage, part: 'labels', pane: 'osmLabelsPane', labels: 'city' })
+        ? window.alertOsmBasemap.create({ url: kyivTilesUrl, bounds: L.latLngBounds(KYIV_TILE_BOUNDS), dark: isDarkMap, satellite: true, lang: kyivLanguage, part: 'labels', pane: 'osmLabelsPane', labels: 'kyiv-clean' })
         : null;
     const DETAIL_MIN_ZOOM = 9;
     const detailTilesUrl = window.alertServerLiveMap.detailTilesUrl || DETAIL_TILES_URL;
@@ -360,14 +384,36 @@ async function main() {
     kyivMaskPane.style.zIndex = 455;
     kyivMaskPane.style.pointerEvents = 'none';
     const kyivMaskRenderer = L.svg({ pane: 'kyivMaskPane', padding: 2 });
-    const kyivMask = L.polygon([WORLD_RING, ...Object.values(KYIV_RAION_BORDERS)], {
-        pane: 'kyivMaskPane',
-        renderer: kyivMaskRenderer,
-        className: 'kyiv-mask-shape',
-        stroke: false,
-
-        fillColor: SATELLITE_BASEMAP ? (isDarkMap ? '#12161a' : '#b5bbc0') : isDarkMap ? '#101720' : '#a9bcc4',
-        fillOpacity: 1,
+    const kyivMaskColor = SATELLITE_BASEMAP ? (isDarkMap ? '#12161a' : '#b5bbc0') : isDarkMap ? '#101720' : '#a9bcc4';
+    const kyivMaskRings = [];
+    let kyivMaskCovered = 0;
+    for (let i = 1; i <= KYIV_MASK_FADE_STEPS; i += 1) {
+        const t = i / KYIV_MASK_FADE_STEPS;
+        const target = i === KYIV_MASK_FADE_STEPS ? 1 : t * t * (3 - 2 * t);
+        const alpha = 1 - (1 - target) / (1 - kyivMaskCovered);
+        kyivMaskCovered = target;
+        kyivMaskRings.push(
+            L.polygon([WORLD_RING, circleRing(KYIV_VIEW_CENTER, KYIV_MASK_INNER_KM + (KYIV_VIEW_RADIUS_KM - KYIV_MASK_INNER_KM) * t)], {
+                pane: 'kyivMaskPane',
+                renderer: kyivMaskRenderer,
+                stroke: false,
+                fillColor: kyivMaskColor,
+                fillOpacity: alpha,
+                interactive: false,
+            }),
+        );
+    }
+    const kyivMask = L.featureGroup(kyivMaskRings);
+    const kyivOutlinePane = map.createPane('kyivOutlinePane');
+    kyivOutlinePane.style.zIndex = 446;
+    kyivOutlinePane.style.pointerEvents = 'none';
+    const kyivOutline = L.polygon(CITY_BORDERS['Київ'], {
+        pane: 'kyivOutlinePane',
+        renderer: L.svg({ pane: 'kyivOutlinePane', padding: 1 }),
+        fill: false,
+        color: isDarkMap ? '#e6edf5' : '#1f2933',
+        weight: isDarkMap ? 1.8 : 1.3,
+        opacity: isDarkMap ? 0.85 : 0.5,
         interactive: false,
     });
 
@@ -526,12 +572,14 @@ async function main() {
             kyivLabelsLayer.addTo(map);
 
             kyivMask.addTo(map);
+            kyivOutline.addTo(map);
             kyivMask.bringToBack();
         } else {
             map.removeLayer(kyivImageryLayer);
             if (kyivOsmLabelsLayer) map.removeLayer(kyivOsmLabelsLayer);
             map.removeLayer(kyivLabelsLayer);
             map.removeLayer(kyivMask);
+            map.removeLayer(kyivOutline);
             baseMapOverlay.addTo(map);
             if (riverLayerWasOn) riverLayer.addTo(map);
             if (occupiedTerritoryLayerWasOn) occupiedTerritoryLayer.addTo(map);
@@ -540,6 +588,11 @@ async function main() {
         regionStatusLayer.setKyivMode(active);
         labelsLayer.setKyivMode(active);
         threatsLayer.setKyivMode(active);
+        kyivThreatsLayer.setKyivMode(active);
+        syncThreatSources();
+        syncThreatAttribution();
+        if (active) map.dragging.disable();
+        else map.dragging.enable();
         fitAndLockMinZoom();
         sceneSwapping = false;
         syncDetailLayer();
@@ -650,7 +703,18 @@ async function main() {
     map.attributionControl.addAttribution(
         `<span class="attr-item">${strings.liveMapAlertsAttributionPrefix} <a href="#" id="alertsAttribution">alerts.in.ua</a>, <a href="#" id="ukraineAlarmAttribution">UkraineAlarm</a></span>`
     );
-    map.attributionControl.addAttribution(labelledLink(strings.liveMapNeptunAttribution, 'neptunAttribution'));
+    const neptunAttributionHtml = labelledLink(strings.liveMapNeptunAttribution, 'neptunAttribution');
+    const kyivAttributionHtml = labelledLink(strings.liveMapKyivSourceAttribution, 'neptunAttribution', 'Neptun');
+    let shownThreatAttribution = neptunAttributionHtml;
+    map.attributionControl.addAttribution(shownThreatAttribution);
+    syncThreatAttribution = () => {
+        const kyivSource = !window.alertServerLiveMap.hasKyivSource || window.alertServerLiveMap.hasKyivSource();
+        const wanted = kyivModeActive && kyivSource ? kyivAttributionHtml : neptunAttributionHtml;
+        if (wanted === shownThreatAttribution) return;
+        map.attributionControl.removeAttribution(shownThreatAttribution);
+        map.attributionControl.addAttribution(wanted);
+        shownThreatAttribution = wanted;
+    };
 
     const deepStateAttributionHtml = labelledLink(strings.liveMapDeepStateAttribution, 'deepStateAttribution', 'DeepState');
     map.attributionControl.addAttribution(deepStateAttributionHtml);
@@ -839,11 +903,51 @@ async function main() {
     const regionStatusLayer = addRegionStatusLayer(map, strings, settings.language);
     const occupiedTerritoryLayer = addOccupiedTerritoryLayer(map);
     const threatsLayer = startNeptunLayer(map, strings, settings.language, statusBar.setThreatCount, mapRevealedPromise);
+    let kyivThreatsLayer = null;
+    let kyivLegendHtml = null;
+    const syncThreatSources = () => {
+        if (!kyivThreatsLayer) return;
+        const primary = kyivModeActive && kyivThreatsLayer.isPrimary();
+        threatsLayer.setSuppressed(primary, primary ? kyivLegendHtml : null);
+        syncThreatAttribution();
+    };
+    const KYIV_FEED_STORE = 'alertServer.kyivFeedVisible';
+    const kyivFeedLayer = L.layerGroup();
+    const setKyivFeed = (visible) => {
+        try {
+            localStorage.setItem(KYIV_FEED_STORE, visible ? '1' : '0');
+        } catch (err) {
+            void err;
+        }
+        kyivFeedShown = visible;
+        if (kyivThreatsLayer) kyivThreatsLayer.setFeedVisible(visible);
+        if (kyivModeActive && map.getZoom() <= map.getMinZoom() + 0.3) {
+            fitAndLockMinZoom();
+            requestAnimationFrame(() => kyivThreatsLayer.rebalance());
+        }
+    };
+    kyivThreatsLayer = startKyivThreatsLayer(map, {
+        language: settings.language,
+        viewCenter: KYIV_VIEW_CENTER,
+        refitBase: () => {
+            if (kyivModeActive) fitAndLockMinZoom();
+        },
+        onSourceChange: syncThreatSources,
+        onCountChange: (count) => {
+            if (kyivModeActive && kyivThreatsLayer && kyivThreatsLayer.isPrimary()) statusBar.setThreatCount(count);
+        },
+        onLegendChange: (html) => {
+            kyivLegendHtml = html;
+            syncThreatSources();
+        },
+    });
     const riverLayer = SATELLITE_BASEMAP ? L.layerGroup() : addRiversLayer(map);
     const labelsLayer = addLabelsLayer(map, strings, settings.language);
 
     const layersControl = L.control
-        .layers(null, {
+        .layers(
+            null,
+            {
             [strings.liveMapLayerAlertStatus]: regionStatusLayer,
             [strings.liveMapLayerOccupiedTerritory]: occupiedTerritoryLayer,
             [strings.liveMapLayerThreats]: threatsLayer,
@@ -851,8 +955,41 @@ async function main() {
             [strings.liveMapLayerLabels]: labelsLayer,
             [strings.liveMapLegendTitle]: threatsLayer.legendLayer,
             [strings.liveMapHintTitle]: threatsLayer.hintLayer,
-        })
+            [strings.liveMapLayerKyivFeed]: kyivFeedLayer,
+            },
+            { position: 'topleft' }
+        )
         .addTo(map);
+    const zoomControlEl = map.getContainer().querySelector('.leaflet-top.leaflet-left .leaflet-control-zoom');
+    if (zoomControlEl) zoomControlEl.after(layersControl.getContainer());
+    const layersContainer = layersControl.getContainer();
+    const setTitle = (el, text) => {
+        if (!el || !text) return;
+        el.title = text;
+        el.setAttribute('aria-label', text);
+    };
+    setTitle(zoomControlEl && zoomControlEl.querySelector('.leaflet-control-zoom-in'), strings.liveMapZoomInTitle);
+    setTitle(zoomControlEl && zoomControlEl.querySelector('.leaflet-control-zoom-out'), strings.liveMapZoomOutTitle);
+    setTitle(layersContainer.querySelector('.leaflet-control-layers-toggle'), strings.liveMapLayersTitle);
+    L.DomEvent.off(layersContainer, { mouseenter: layersControl._expandSafely, mouseleave: layersControl.collapse }, layersControl);
+    document.addEventListener(
+        'pointerdown',
+        (event) => {
+            if (!layersContainer.contains(event.target)) layersControl.collapse();
+        },
+        true
+    );
+
+    const kyivFeedStored = (() => {
+        try {
+            return localStorage.getItem(KYIV_FEED_STORE) !== '0';
+        } catch (err) {
+            return true;
+        }
+    })();
+    kyivFeedShown = kyivFeedStored;
+    if (kyivFeedStored) kyivFeedLayer.addTo(map);
+    kyivThreatsLayer.setFeedVisible(kyivFeedStored);
 
     if (window.alertServerLiveMap.onMapReady) {
         window.alertServerLiveMap.onMapReady({
@@ -870,6 +1007,92 @@ async function main() {
             layersControl,
         });
     }
+
+    const KYIV_BASE_ZOOM_SLACK = 0.3;
+    let kyivAtBase = true;
+    map.on('zoomend', () => {
+        if (!kyivModeActive) {
+            if (!map.dragging.enabled()) map.dragging.enable();
+            kyivAtBase = true;
+            return;
+        }
+        const atBase = map.getZoom() <= map.getMinZoom() + KYIV_BASE_ZOOM_SLACK;
+        const returned = atBase && !kyivAtBase;
+        kyivAtBase = atBase;
+        if (atBase) {
+            map.dragging.disable();
+            if (returned) {
+                fitAndLockMinZoom();
+                requestAnimationFrame(() => kyivThreatsLayer.rebalance());
+            }
+        } else if (!map.dragging.enabled()) {
+            map.dragging.enable();
+        }
+    });
+
+    const mapContainerEl = map.getContainer();
+    let kyivOutside = false;
+    const setKyivOutside = (outside) => {
+        if (outside === kyivOutside) return;
+        kyivOutside = outside;
+        mapContainerEl.classList.toggle('kyiv-outside', outside);
+    };
+    map.on('mousemove', (event) => {
+        setKyivOutside(kyivModeActive && map.distance(event.latlng, KYIV_VIEW_CENTER) > KYIV_VIEW_RADIUS_KM * 1000);
+    });
+    map.on('mouseout', () => setKyivOutside(false));
+    const blockOutsidePress = (event) => {
+        if (!kyivModeActive || (event.target !== mapContainerEl && !map.getPanes().mapPane.contains(event.target))) return;
+        const touch = event.touches && event.touches[0];
+        if (!touch && event.pointerType !== 'touch') {
+            if (kyivOutside) event.stopPropagation();
+            return;
+        }
+        const at = touch || event;
+        const rect = mapContainerEl.getBoundingClientRect();
+        const latlng = map.containerPointToLatLng([at.clientX - rect.left, at.clientY - rect.top]);
+        if (map.distance(latlng, KYIV_VIEW_CENTER) > KYIV_VIEW_RADIUS_KM * 1000) event.stopPropagation();
+    };
+    ['pointerdown', 'mousedown', 'touchstart'].forEach((type) => document.addEventListener(type, blockOutsidePress, { capture: true, passive: true }));
+
+    const popupAdjustPan = L.Popup.prototype._adjustPan;
+    L.Popup.prototype._adjustPan = function (...args) {
+        if (kyivModeActive && this._map === map) return;
+        return popupAdjustPan.apply(this, args);
+    };
+
+    const POPUP_OFFSET_Y = 7;
+    const placePopup = (popup) => {
+        const el = popup.getElement();
+        if (!el || !popup.getLatLng()) return;
+        el.classList.remove('popup-below');
+        popup.options.offset = L.point(0, POPUP_OFFSET_Y);
+        popup.update();
+        const rect = el.getBoundingClientRect();
+        const box = map.getContainer().getBoundingClientRect();
+        if (rect.top >= box.top + 4) return;
+        const point = map.latLngToContainerPoint(popup.getLatLng());
+        if (point.y + rect.height + POPUP_OFFSET_Y > box.height - 4) return;
+        popup.options.offset = L.point(0, rect.height + POPUP_OFFSET_Y);
+        el.classList.add('popup-below');
+        popup.update();
+    };
+    map.on('popupopen', (event) => placePopup(event.popup));
+
+    map.on('popupopen', (event) => {
+        if (!kyivModeActive) return;
+        const at = event.popup.getLatLng();
+        if (at && map.distance(at, KYIV_VIEW_CENTER) > KYIV_VIEW_RADIUS_KM * 1000) map.closePopup(event.popup);
+    });
+
+    map.on('overlayadd', (event) => {
+        if (event.layer === threatsLayer) kyivThreatsLayer.setHidden(false);
+        if (event.layer === kyivFeedLayer) setKyivFeed(true);
+    });
+    map.on('overlayremove', (event) => {
+        if (event.layer === threatsLayer) kyivThreatsLayer.setHidden(true);
+        if (event.layer === kyivFeedLayer) setKyivFeed(false);
+    });
 
     if (forceKyivMode && !kyivModeActive) applyKyivMode(true);
 

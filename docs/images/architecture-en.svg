@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 916" role="img" aria-label="Alert Server architecture: external services feed the backend, which pushes to the desktop app with its main window and also serves the web map" font-family="'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 916" role="img" aria-label="Alert Server architecture: external services and public reports for Kyiv feed the backend, which pushes to the desktop app with its main window and also serves the web map" font-family="'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif">
 <style>
     .band-ext { fill: #eff6ff; stroke: #93c5fd; }
     .band-srv { fill: #fff7ed; stroke: #fdba74; }
@@ -61,10 +61,12 @@
 <text class="txt-ext" x="240" y="74" font-size="15" text-anchor="middle">UkraineAlarm</text>
 <rect class="box-ext" x="315" y="50" width="133" height="38" rx="8" stroke-width="1.5"/>
 <text class="txt-ext" x="381.5" y="74" font-size="15" text-anchor="middle">Neptun</text>
-<rect class="box-ext" x="32" y="96" width="208" height="38" rx="8" stroke-width="1.5"/>
-<text class="txt-ext" x="136" y="120" font-size="15" text-anchor="middle">DeepState</text>
-<rect class="box-ext" x="248" y="96" width="208" height="38" rx="8" stroke-width="1.5"/>
-<text class="txt-ext" x="352" y="120" font-size="15" text-anchor="middle">Kaggle</text>
+<rect class="box-ext" x="32" y="96" width="104" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-ext" x="84" y="120" font-size="15" text-anchor="middle">DeepState</text>
+<rect class="box-ext" x="144" y="96" width="96" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-ext" x="192" y="120" font-size="15" text-anchor="middle">Kaggle</text>
+<rect class="box-ext" x="248" y="96" width="200" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-ext" x="348" y="120" font-size="15" text-anchor="middle">Public reports (Kyiv)</text>
 <line class="arrow" x1="180" y1="148" x2="180" y2="180" stroke-width="2"/>
 <path class="head" d="M174 178 L180 186 L186 178 Z"/>
 <text class="note" x="196" y="172" font-size="13">polling and streams</text>

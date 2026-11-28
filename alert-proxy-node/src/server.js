@@ -10,6 +10,7 @@ const { attachWebSockets } = require('./ws');
 const { startRecurringJob } = require('./job');
 const gateway = require('./gateway');
 const neptun = require('./neptun');
+const kyivTracks = require('./kyivTracks');
 const merge = require('./merge');
 const archive = require('./archive');
 const users = require('./users');
@@ -342,6 +343,15 @@ async function handleRequest(req, res) {
 
     if (url.pathname === '/neptun/threats') {
         send(res, neptun.getThreatsResponse());
+        return;
+    }
+
+    if (url.pathname === '/kyiv/tracks') {
+        if (!ratelimit.allowKyivRequest(requesterIp)) {
+            send(res, { status: 429, headers: { 'Retry-After': '30' }, body: 'Too many requests' });
+            return;
+        }
+        send(res, kyivTracks.getResponse());
         return;
     }
 

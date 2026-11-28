@@ -149,10 +149,44 @@ function cityLabelRules(all, flavor, lang) {
     return [...places, ...roads, ...bridges, ...squares, ...landmarks];
 }
 
+const CLEAN_NUMERIC_NAME = /^\d+[a-zа-яіїєґ]?$/i;
+
+function cleanPlace(feature) {
+    const props = feature.props;
+    const name = String(props['name:uk'] || props.name || '').trim();
+    if (!name || CLEAN_NUMERIC_NAME.test(name)) return false;
+    if (props.kind === 'locality') return ['city', 'town', 'village'].includes(props.kind_detail);
+    return props.kind === 'neighbourhood' && props.kind_detail === 'suburb';
+}
+
+function kyivCleanRules(all, flavor, lang) {
+    const places = all
+        .filter((rule) => rule.dataLayer === 'places')
+        .map((rule) => {
+            const base = rule.filter;
+            return { ...rule, filter: (zoom, feature) => (!base || base(zoom, feature)) && cleanPlace(feature) };
+        });
+    const darkMap = parseInt(String(flavor.background).slice(1, 3), 16) < 100;
+    const suburbs = [
+        {
+            dataLayer: 'places',
+            minzoom: 12,
+            filter: (zoom, feature) => {
+                const props = feature.props;
+                const name = String(props['name:uk'] || props.name || '').trim();
+                return props.kind === 'neighbourhood' && props.kind_detail === 'suburb' && name && !CLEAN_NUMERIC_NAME.test(name);
+            },
+            symbolizer: new CenteredTextSymbolizer({ labelProps: ['name:' + lang, 'name'], fill: darkMap ? '#e6e9eb' : '#1f2428', fontFamily: LABEL_FONT_FAMILY, fontSize: 12, fontWeight: 400, lineHeight: 1.5 }),
+        },
+    ];
+    return [...places, ...suburbs, ...cityLabelRules(all, flavor, lang).filter((rule) => rule.dataLayer !== 'places')];
+}
+
 function buildLabelRules(flavor, lang, labels, allZooms) {
     const all = withPlexFont(labelRules(flavor, lang));
     if (labels === true) return all;
     if (labels === 'city') return cityLabelRules(all, flavor, lang);
+    if (labels === 'kyiv-clean') return kyivCleanRules(all, flavor, lang);
     if (labels !== 'places' && labels !== 'places-major' && labels !== 'places-inner') return [];
 
     return all

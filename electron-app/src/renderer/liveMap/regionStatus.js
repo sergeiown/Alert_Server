@@ -101,6 +101,19 @@ function ensureDualLevelPattern(map) {
     defs.appendChild(pattern);
 }
 
+const KYIV_AREA_CENTER = [50.4, 30.525];
+const KYIV_AREA_RADIUS_KM = 45;
+
+function ringNearKyiv(ring) {
+    const toRad = Math.PI / 180;
+    const cosLat = Math.cos(KYIV_AREA_CENTER[0] * toRad);
+    return ring.some(([lat, lon]) => {
+        const dy = (lat - KYIV_AREA_CENTER[0]) * 111.32;
+        const dx = (lon - KYIV_AREA_CENTER[1]) * 111.32 * cosLat;
+        return Math.hypot(dx, dy) <= KYIV_AREA_RADIUS_KM;
+    });
+}
+
 const RegionStatusLayer = L.LayerGroup.extend({
     initialize: function (strings, language) {
         L.LayerGroup.prototype.initialize.call(this);
@@ -173,7 +186,7 @@ const RegionStatusLayer = L.LayerGroup.extend({
 
         const newShape = { layer: null, popupArgs, fadeOutTimer: null, styleKey };
         const layer = L.polygon(rings, {
-            className: 'alert-status-shape',
+            className: !this._kyivModeActive ? 'alert-status-shape' : key.startsWith('raion:') ? 'alert-status-shape kyiv-area-shape' : key.startsWith('kyivRaion:') ? 'alert-status-shape kyiv-city-shape' : 'alert-status-shape',
             ...style,
             opacity: 0,
             fillOpacity: 0,
@@ -314,6 +327,9 @@ const RegionStatusLayer = L.LayerGroup.extend({
         const isEnglish = this._language === 'English';
 
         if (this._kyivModeActive) {
+            Object.entries(RAION_BORDERS).forEach(([name, ring]) => {
+                if (RAION_OBLAST[name] === 'Київська' && ringNearKyiv(ring)) this._drawRaion(name, ring, isEnglish, now);
+            });
             this._drawKyivRaions(isEnglish, now);
             this._pruneUnwanted();
             this._wantedKeys = null;
@@ -400,28 +416,41 @@ const RegionStatusLayer = L.LayerGroup.extend({
                 return;
             }
 
-            const inherited = !ownStartedAt;
-            const inheritedStartedAt = inherited ? oblastStartedAt : null;
-            const hasBothLevels = inherited ? oblastHasBothLevels : ownHasBothLevels;
-            const threats = hasBothLevels ? (inherited ? getOblastThreats(oblastKey) : getRaionThreats(name)) : null;
-            this._renderShape(
-                key,
-                [ring],
-                raionDisplayName(name, isEnglish),
-                ownStartedAt || inheritedStartedAt,
-                now,
-                ownStartedAt || inheritedStartedAt,
-                inherited ? oblastAlertTypeName : ownAlertTypeName,
-                inherited && inheritedStartedAt ? oblastDisplayName(oblastKey, isEnglish) : null,
-                inherited ? oblastAlertLevel : ownAlertLevel,
-                hasBothLevels,
-                false,
-                threats
-            );
+            this._drawRaion(name, ring, isEnglish, now);
         });
 
         this._pruneUnwanted();
         this._wantedKeys = null;
+    },
+
+    _drawRaion: function (name, ring, isEnglish, now) {
+        const ownStartedAt = getRaionStartedAt(name);
+        const ownAlertTypeName = getRaionAlertTypeName(name);
+        const ownAlertLevel = getRaionAlertLevel(name);
+        const ownHasBothLevels = getRaionHasBothLevels(name);
+        const oblastKey = RAION_OBLAST[name];
+        const oblastStartedAt = oblastKey ? getOblastStartedAt(oblastKey) : null;
+        const oblastAlertTypeName = oblastKey ? getOblastAlertTypeName(oblastKey) : null;
+        const oblastAlertLevel = oblastKey ? getOblastAlertLevel(oblastKey) : null;
+        const oblastHasBothLevels = oblastKey ? getOblastHasBothLevels(oblastKey) : false;
+        const inherited = !ownStartedAt;
+        const inheritedStartedAt = inherited ? oblastStartedAt : null;
+        const hasBothLevels = inherited ? oblastHasBothLevels : ownHasBothLevels;
+        const threats = hasBothLevels ? (inherited ? getOblastThreats(oblastKey) : getRaionThreats(name)) : null;
+        this._renderShape(
+            `raion:${name}`,
+            [ring],
+            raionDisplayName(name, isEnglish),
+            ownStartedAt || inheritedStartedAt,
+            now,
+            ownStartedAt || inheritedStartedAt,
+            inherited ? oblastAlertTypeName : ownAlertTypeName,
+            inherited && inheritedStartedAt ? oblastDisplayName(oblastKey, isEnglish) : null,
+            inherited ? oblastAlertLevel : ownAlertLevel,
+            hasBothLevels,
+            false,
+            threats
+        );
     },
 });
 

@@ -61,6 +61,10 @@
     let occupied = { geojson: null, date: null };
     const alertTypes = {};
     const threatListeners = [];
+    const kyivListeners = [];
+    let kyiv = null;
+    let kyivTimer = null;
+    const KYIV_POLL_MS = 5000;
     let socket = null;
     let reconnectAttempts = 0;
     let pollTimer = null;
@@ -98,6 +102,7 @@
     function applyState(next) {
         state = next;
         features = next.features || features;
+        if (features.kyiv) startKyivPolling();
         connection.stale = Boolean(next.stale);
         notifyStatus();
     }
@@ -107,6 +112,24 @@
         threatListeners.forEach((listener) => {
             listener(threats);
         });
+    }
+
+    function pollKyiv() {
+        if (!features.kyiv) return Promise.resolve();
+        return fetchJson('/public/kyiv')
+            .then((payload) => {
+                kyiv = payload;
+                kyivListeners.forEach((listener) => {
+                    listener(kyiv);
+                });
+            })
+            .catch(() => {});
+    }
+
+    function startKyivPolling() {
+        if (kyivTimer || !features.kyiv) return;
+        pollKyiv();
+        kyivTimer = setInterval(pollKyiv, KYIV_POLL_MS);
     }
 
     function refreshOccupied() {
@@ -230,8 +253,25 @@
 
     let threatSelectHandler = null;
 
+    function kyivFitInsets() {
+        const mapEl = document.getElementById('map');
+        const bar = document.getElementById('statusBar');
+        if (!mapEl || !bar) return null;
+        const mapRect = mapEl.getBoundingClientRect();
+        const barRect = bar.getBoundingClientRect();
+        if (window.innerWidth <= 560) {
+            const head = document.querySelector('.kt-feedhead');
+            const feedHeight = head ? head.getBoundingClientRect().height : 36;
+            return { topLeft: [0, barRect.bottom - mapRect.top + feedHeight + 14], bottomRight: [0, 0] };
+        }
+        if (window.innerHeight <= 500) return { topLeft: [56, 0], bottomRight: [barRect.width + 20, 0] };
+        return null;
+    }
+
     window.alertServerLiveMap = {
-        kyivTilesUrl: new URL('tiles/kyiv.pmtiles', location.href).href,
+        kyivFitInsets,
+        hasKyivSource: () => Boolean(features.kyiv),
+        kyivTilesUrl: new URL('tiles/kyiv-wide.pmtiles', location.href).href,
         detailTilesUrl: new URL('tiles/ukraine-lite.pmtiles', location.href).href,
         landcoverTilesUrl: new URL('tiles/landcover.pmtiles', location.href).href,
         namesBaseUrl: new URL('tiles/', location.href).href,
@@ -293,6 +333,14 @@
         },
         onThreatsUpdated (callback) {
             threatListeners.push(callback);
+        },
+        getKyivTracks () {
+            return ready.then(() => {
+                return features.kyiv ? pollKyiv().then(() => kyiv) : null;
+            });
+        },
+        onKyivTracksUpdated (callback) {
+            kyivListeners.push(callback);
         },
         takeScreenshot () {
             return Promise.resolve(false);

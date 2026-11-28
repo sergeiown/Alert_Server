@@ -4,6 +4,7 @@
 const config = require('./config');
 const gateway = require('./gateway');
 const neptun = require('./neptun');
+const kyivTracks = require('./kyivTracks');
 const backup = require('./backup');
 const archive = require('./archive');
 const users = require('./users');
@@ -126,6 +127,7 @@ function startRecurringJob() {
     activeLoop();
     ukraineAlarmSnapshotLoop();
     neptun.start();
+    kyivTracks.start();
     merge.start();
     occupied.start();
     geoip.start();

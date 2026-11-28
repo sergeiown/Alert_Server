@@ -8,6 +8,7 @@ const lib = require('./lib');
 const system = require('./system');
 const archive = require('./archive');
 const neptun = require('./neptun');
+const kyivTracks = require('./kyivTracks');
 const backup = require('./backup');
 const logbook = require('./logbook');
 const health = require('./health');
@@ -1155,6 +1156,7 @@ function buildStatus() {
                 users: online.count(),
             },
             neptun: neptun.getStatusInfo(),
+            kyiv: kyivTracks.getStatusInfo(),
             occupied: occupied.getStatusInfo(),
             geoip: geoip.getStatusInfo(),
             publicApi: require('./publicApi').getStatusInfo(),

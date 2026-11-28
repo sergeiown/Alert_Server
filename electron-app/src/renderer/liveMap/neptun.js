@@ -1,6 +1,7 @@
 // Copyright (c) 2024-2026 Serhii I. Myshko
 // Licensed under the MIT License. See LICENSE for details.
 
+import { ensureIconDefs, themeName } from './kyivThreats.js';
 import { normalizeOblastName, oblastDisplayName } from './regionNameUtils.js';
 import { transliterate } from './transliterate.js';
 import { RAION_MIN_ZOOM } from './zoomTiers.js';
@@ -35,7 +36,6 @@ const THREATS_PANE_Z = 620;
 const UNCERTAINTY_PANE = 'threatsUncertaintyPane';
 const UNCERTAINTY_PANE_Z = 615;
 const UNCERTAINTY_CIRCLE_COLOR = '#6b7280';
-const UNCERTAIN_ICON_COLOR = '#9ca3af';
 
 const CLUSTER_RADIUS_DESKTOP_PX = 26;
 const CLUSTER_RADIUS_TOUCH_PX = 38;
@@ -193,15 +193,17 @@ const DEFAULT_ICON_SIZE_PX = 22;
 
 const MAP_ICON_SIZE_OVERRIDES = { uav: 18, fpv: 18, missile: 26 };
 
+const PALETTE_KEYS = { uav: 'shahed', uav_recon: 'recon', fpv: 'fpv', kab: 'kab', missile: 'cruise', mig31k: 'tu', unknown: 'unk' };
+
 function iconHtml(typeKey, rotationDeg, lifecycle, sizePx = DEFAULT_ICON_SIZE_PX, groupCount = 0) {
-    const { color, svg, align } = TYPE_ICONS[typeKey];
-    const rotation = typeof rotationDeg === 'number' ? `transform: rotate(${rotationDeg}deg);` : '';
-    const fillColor = lifecycle === 'uncertain' ? UNCERTAIN_ICON_COLOR : color;
+    ensureIconDefs();
+    const key = PALETTE_KEYS[typeKey] || 'unk';
+    const rotation = typeof rotationDeg === 'number' && key !== 'unk' ? `transform: rotate(${rotationDeg}deg);` : '';
+    const muted = lifecycle === 'uncertain' ? ' threat-icon-uncertain' : '';
     return (
-        `<div class="threat-icon" style="color: ${fillColor};">` +
+        `<div class="threat-icon threat-icon-palette${muted}">` +
         `<div class="threat-icon-rotate" style="${rotation}">` +
-        `<svg viewBox="0 0 24 24" width="${sizePx}" height="${sizePx}" fill="currentColor" stroke="#ffffff" stroke-width="1">` +
-        `<g transform="${align}">${svg}</g></svg>` +
+        `<svg viewBox="0 0 24 24" width="${sizePx}" height="${sizePx}" style="overflow: visible"><use href="#kti-${themeName()}-${key}"/></svg>` +
         `</div>` +
         (groupCount > 1 ? `<span class="threat-group-badge">${groupCount > 99 ? '99+' : groupCount}</span>` : '') +
         `</div>`
@@ -222,16 +224,16 @@ function threatIcon(threat, sizeMultiplier = 1, showCount = false) {
 }
 
 function clusterIcon(count, typeKey, allUncertain, sizeMultiplier) {
-    const { color, svg, align } = TYPE_ICONS[typeKey];
+    ensureIconDefs();
+    const key = PALETTE_KEYS[typeKey] || 'unk';
     const sizePx = Math.round((isTouchDevice() ? CLUSTER_ICON_TOUCH_PX : CLUSTER_ICON_DESKTOP_PX) * sizeMultiplier * (window.alertServerLiveMap.clusterIconScale || 1));
-    const fillColor = allUncertain ? UNCERTAIN_ICON_COLOR : color;
+    const muted = allUncertain ? ' threat-icon-uncertain' : '';
     const label = count > 99 ? '99+' : String(count);
     return L.divIcon({
         className: 'threat-icon-wrapper threat-cluster',
         html:
-            `<div class="threat-icon" style="color: ${fillColor};">` +
-            `<svg viewBox="0 0 24 24" width="${sizePx}" height="${sizePx}" fill="currentColor" stroke="#ffffff" stroke-width="1">` +
-            `<g transform="${align}">${svg}</g></svg>` +
+            `<div class="threat-icon threat-icon-palette${muted}">` +
+            `<svg viewBox="0 0 24 24" width="${sizePx}" height="${sizePx}" style="overflow: visible"><use href="#kti-${themeName()}-${key}"/></svg>` +
             `<span class="threat-cluster-badge${label.length > 2 ? ' threat-cluster-badge-wide' : ''}">${label}</span></div>`,
         iconSize: [sizePx, sizePx],
         iconAnchor: [sizePx / 2, sizePx / 2],
@@ -334,6 +336,17 @@ function measureTooltipWidth(el) {
     return Math.max(TOOLTIP_MIN_WIDTH_PX, Math.min(widest + TOOLTIP_WIDTH_PADDING_PX, TOOLTIP_MAX_WIDTH_PX));
 }
 
+const KYIV_LEGEND_CENTER = [50.4, 30.525];
+const KYIV_LEGEND_RADIUS_KM = 40;
+
+function nearKyiv(threat) {
+    const toRad = Math.PI / 180;
+    const dLat = (threat.lat - KYIV_LEGEND_CENTER[0]) * toRad;
+    const dLon = (threat.lon - KYIV_LEGEND_CENTER[1]) * toRad;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(KYIV_LEGEND_CENTER[0] * toRad) * Math.cos(threat.lat * toRad) * Math.sin(dLon / 2) ** 2;
+    return 2 * 6371 * Math.asin(Math.sqrt(h)) <= KYIV_LEGEND_RADIUS_KM;
+}
+
 const ALL_TYPE_KEYS = ['uav', 'uav_recon', 'fpv', 'kab', 'missile', 'mig31k', 'unknown'];
 
 const TRAIL_SWATCH_HTML =
@@ -358,8 +371,14 @@ function buildLegend(strings) {
         return container;
     };
 
+    legend.override = null;
     legend.update = ({ confirmedTypeKeys, uncertainTypeKeys, hasApprox, hasTrail, hasForecast }) => {
         if (!container) return;
+        if (legend.override !== null) {
+            container.style.display = legend.override ? '' : 'none';
+            container.innerHTML = legend.override || '';
+            return;
+        }
         const confirmedKeys = ALL_TYPE_KEYS.filter((key) => confirmedTypeKeys.includes(key));
         const uncertainKeys = ALL_TYPE_KEYS.filter((key) => uncertainTypeKeys.includes(key));
 
@@ -420,10 +439,18 @@ function buildHint(strings) {
         container = L.DomUtil.create('div', 'threat-hint');
         container.classList.toggle('hint-expanded', readExpanded());
         L.DomEvent.disableClickPropagation(container);
-        container.addEventListener('click', (event) => {
-            const expanded = container.classList.toggle('hint-expanded');
+        const setExpanded = (expanded) => {
+            container.classList.toggle('hint-expanded', expanded);
             container.querySelector('.hint-head')?.setAttribute('aria-expanded', String(expanded));
             saveExpanded(expanded);
+        };
+        container.addEventListener('click', () => {
+            const expanded = !container.classList.contains('hint-expanded');
+            setExpanded(expanded);
+            window.dispatchEvent(new CustomEvent('alert-hint-toggled', { detail: { expanded } }));
+        });
+        window.addEventListener('alert-feed-toggled', (event) => {
+            if (event.detail && event.detail.expanded && container.classList.contains('hint-expanded')) setExpanded(false);
         });
         hint.update({ hasThreats: false, hasClusters: false });
         return container;
@@ -485,6 +512,7 @@ function startNeptunLayer(map, strings, language, onCountChange, readyPromise) {
     const isEnglish = language === 'English';
     let lastThreats = [];
     let kyivMode = false;
+    let suppressed = false;
 
     const legend = buildLegend(strings);
     const legendLayer = new ControlLayer(legend);
@@ -1120,13 +1148,14 @@ function startNeptunLayer(map, strings, language, onCountChange, readyPromise) {
         if (!Array.isArray(threats)) return;
         if (!isExtrapolation) lastThreats = threats;
 
-        const valid = threats.filter((t) => typeof t.lat === 'number' && typeof t.lon === 'number' && !t.areaOnly);
+        const placed = threats.filter((t) => typeof t.lat === 'number' && typeof t.lon === 'number' && !t.areaOnly);
+        const valid = suppressed ? [] : placed;
 
         if (!isExtrapolation) valid.forEach((threat) => updateVelocityEstimate(threat));
 
         const pointThreats = isExtrapolation ? valid : valid.map((threat) => withMotion(threat, true));
         const sizeMultiplier = kyivMode ? KYIV_ICON_SCALE : 1;
-        const currentIdsAll = new Set(valid.map((t) => t.id));
+        const currentIdsAll = new Set(placed.map((t) => t.id));
         if (selectedThreatId !== null && !currentIdsAll.has(selectedThreatId)) clearSelectedThreat();
         [displayById, correctionById, headingCache].forEach((store) => {
             store.forEach((_, id) => {
@@ -1161,14 +1190,17 @@ function startNeptunLayer(map, strings, language, onCountChange, readyPromise) {
             }
         }
 
+        const inLegendArea = (t) => !kyivMode || nearKyiv(t);
+        const legendThreats = pointThreats.filter(inLegendArea);
+        const legendSingles = singles.filter(inLegendArea);
         legend.update({
-            confirmedTypeKeys: pointThreats.filter((t) => t.lifecycle !== 'uncertain').map((t) => resolveTypeKey(t)),
-            uncertainTypeKeys: pointThreats.filter((t) => t.lifecycle === 'uncertain').map((t) => resolveTypeKey(t)),
-            hasApprox: pointThreats.some((t) => t.positionQuality === 'approx' && typeof t.uncertaintyKm === 'number'),
-            hasTrail: singles.some((threat) => (trailFixes(threat) || []).length >= 1),
-            hasForecast: singles.some((threat) => predictionArc(threat, trailFixes(threat), [threat.lat, threat.lon]).length > 0),
+            confirmedTypeKeys: legendThreats.filter((t) => t.lifecycle !== 'uncertain').map((t) => resolveTypeKey(t)),
+            uncertainTypeKeys: legendThreats.filter((t) => t.lifecycle === 'uncertain').map((t) => resolveTypeKey(t)),
+            hasApprox: legendThreats.some((t) => t.positionQuality === 'approx' && typeof t.uncertaintyKm === 'number'),
+            hasTrail: legendSingles.some((threat) => (trailFixes(threat) || []).length >= 1),
+            hasForecast: legendSingles.some((threat) => predictionArc(threat, trailFixes(threat), [threat.lat, threat.lon]).length > 0),
         });
-        if (typeof onCountChange === 'function') onCountChange(valid.length);
+        if (typeof onCountChange === 'function' && !suppressed) onCountChange(valid.length);
         hint.update({ hasThreats: valid.length > 0, hasClusters: clusterGroups.length > 0 });
 
         const approxThreats = singles.filter((t) => t.positionQuality === 'approx' && typeof t.uncertaintyKm === 'number');
@@ -1399,6 +1431,16 @@ function startNeptunLayer(map, strings, language, onCountChange, readyPromise) {
     layer.setKyivMode = function (active) {
         if (kyivMode === active) return;
         kyivMode = active;
+        renderThreats(lastThreats);
+    };
+
+    layer.setSuppressed = function (value, legendHtml = null) {
+        legend.override = value ? legendHtml || '' : null;
+        if (suppressed === value) {
+            renderThreats(lastThreats);
+            return;
+        }
+        suppressed = value;
         renderThreats(lastThreats);
     };
 

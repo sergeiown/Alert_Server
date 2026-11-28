@@ -4,6 +4,7 @@
 const config = require('./config');
 const gateway = require('./gateway');
 const neptun = require('./neptun');
+const kyivTracks = require('./kyivTracks');
 const occupied = require('./occupied');
 const trends = require('./trends');
 const regions = require('./regions');
@@ -71,7 +72,7 @@ function buildState() {
         total: parsed.total,
         regions: parsed.regions,
         peaks: trends.getDailyPeaks(),
-        features: { threats: config.PUBLIC_THREATS_ENABLED, occupied: config.PUBLIC_OCCUPIED_ENABLED },
+        features: { threats: config.PUBLIC_THREATS_ENABLED, occupied: config.PUBLIC_OCCUPIED_ENABLED, kyiv: config.PUBLIC_KYIV_ENABLED },
     };
 }
 
@@ -102,6 +103,11 @@ function handle(pathname) {
         if (!config.PUBLIC_THREATS_ENABLED) return disabled();
         const threats = neptun.getThreatsResponse();
         return jsonResult(200, threats.body, 3);
+    }
+
+    if (pathname === '/public/kyiv') {
+        if (!config.PUBLIC_KYIV_ENABLED) return disabled();
+        return kyivTracks.getPublicResponse();
     }
 
     if (pathname === '/public/occupied') {

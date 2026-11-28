@@ -17,6 +17,8 @@ contextBridge.exposeInMainWorld('alertServerLiveMap', {
     getOccupiedTerritory: () => ipcRenderer.invoke('liveMap:getOccupiedTerritory'),
     getThreats: () => ipcRenderer.invoke('liveMap:getThreats'),
     onThreatsUpdated: (callback) => ipcRenderer.on('liveMap:threatsUpdated', (event, threats) => callback(threats)),
+    getKyivTracks: () => ipcRenderer.invoke('liveMap:getKyivTracks'),
+    onKyivTracksUpdated: (callback) => ipcRenderer.on('liveMap:kyivUpdated', (event, data) => callback(data)),
     takeScreenshot: () => ipcRenderer.invoke('liveMap:takeScreenshot'),
     openExternal: (url) => ipcRenderer.invoke('system:openExternal', url),
     onForceKyivMode: (callback) => ipcRenderer.on('liveMap:forceKyivMode', () => callback()),

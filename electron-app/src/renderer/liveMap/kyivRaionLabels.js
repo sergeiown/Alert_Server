@@ -22,10 +22,14 @@ function ringCentroid(ring) {
     return [lat / (3 * area), lng / (3 * area)];
 }
 
+const SHORT_BELOW_ZOOM = 11.3;
+const BIG_FROM_ZOOM = 12;
+
 function createKyivRaionLabels(isEnglish) {
     const items = Object.entries(KYIV_RAION_BORDERS).map(([name, ring]) => ({
         latlng: L.latLng(ringCentroid(ring)),
-        text: isEnglish ? `${transliterate(name)} District` : `${name} район`,
+        name: isEnglish ? transliterate(name) : name,
+        suffix: isEnglish ? ' District' : ' район',
     }));
 
     const RaionLabelsLayer = L.Layer.extend({
@@ -40,7 +44,9 @@ function createKyivRaionLabels(isEnglish) {
             this._elements = items.map((item) => {
                 const el = L.DomUtil.create('span', 'kyiv-raion-label', this._inner);
                 const text = L.DomUtil.create('span', '', el);
-                text.textContent = item.text;
+                text.textContent = item.name;
+                const suffix = L.DomUtil.create('i', 'kyiv-raion-suffix', text);
+                suffix.textContent = item.suffix;
                 return el;
             });
 
@@ -65,7 +71,43 @@ function createKyivRaionLabels(isEnglish) {
 
         _place() {
             items.forEach((item, index) => L.DomUtil.setPosition(this._elements[index], this._map.latLngToLayerPoint(item.latlng)));
+            this._container.classList.toggle('kyiv-raion-short', this._map.getZoom() < SHORT_BELOW_ZOOM);
+            this._container.classList.toggle('kyiv-raion-big', this._map.getZoom() >= BIG_FROM_ZOOM);
             this._inner.style.visibility = '';
+            this._resolveOverlaps();
+        },
+
+        _resolveOverlaps() {
+            const kept = [];
+            const clash = (box) => kept.some((k) => box.left < k.right + 3 && box.right > k.left - 3 && box.top < k.bottom + 2 && box.bottom > k.top - 2);
+            this._elements.forEach((el) => {
+                const text = el.firstElementChild;
+                el.style.visibility = '';
+                text.style.marginTop = '';
+                text.style.marginLeft = '';
+                const step = (text.getBoundingClientRect().height || 18) + 2;
+                let placed = null;
+                for (const dy of [0, -step, step, -2 * step, 2 * step]) {
+                    for (const dx of [0, -30, 30]) {
+                        text.style.marginTop = `${dy}px`;
+                        text.style.marginLeft = `${dx}px`;
+                        const box = text.getBoundingClientRect();
+                        if (!box.width) return;
+                        if (!clash(box)) {
+                            placed = box;
+                            break;
+                        }
+                    }
+                    if (placed) break;
+                }
+                if (placed) {
+                    kept.push(placed);
+                    return;
+                }
+                text.style.marginTop = '';
+                text.style.marginLeft = '';
+                el.style.visibility = 'hidden';
+            });
         },
     });
 

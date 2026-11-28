@@ -8,6 +8,7 @@ const ADMIN_FAIL_WINDOW_MS = 10 * 60 * 1000;
 const MAX_WEBSOCKETS_PER_IP = 50;
 const PUBLIC_MAX_REQUESTS_PER_WINDOW = 240;
 const PUBLIC_MAX_WEBSOCKETS_PER_IP = 5;
+const KYIV_MAX_REQUESTS_PER_WINDOW = 240;
 const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
 
 const hits = new Map();
@@ -15,6 +16,7 @@ const adminFailures = new Map();
 const openSockets = new Map();
 const publicHits = new Map();
 const publicOpenSockets = new Map();
+const kyivHits = new Map();
 
 function allowRequest(ip) {
     const now = Date.now();
@@ -25,6 +27,17 @@ function allowRequest(ip) {
     }
     entry.count += 1;
     return entry.count <= MAX_REQUESTS_PER_WINDOW;
+}
+
+function allowKyivRequest(ip) {
+    const now = Date.now();
+    let entry = kyivHits.get(ip);
+    if (!entry || now > entry.resetAt) {
+        entry = { count: 0, resetAt: now + WINDOW_MS };
+        kyivHits.set(ip, entry);
+    }
+    entry.count += 1;
+    return entry.count <= KYIV_MAX_REQUESTS_PER_WINDOW;
 }
 
 function allowPublicRequest(ip) {
@@ -87,6 +100,9 @@ setInterval(() => {
     hits.forEach((entry, ip) => {
         if (now > entry.resetAt) hits.delete(ip);
     });
+    kyivHits.forEach((entry, ip) => {
+        if (now > entry.resetAt) kyivHits.delete(ip);
+    });
     publicHits.forEach((entry, ip) => {
         if (now > entry.resetAt) publicHits.delete(ip);
     });
@@ -98,6 +114,7 @@ setInterval(() => {
 module.exports = {
     allowRequest,
     allowPublicRequest,
+    allowKyivRequest,
     isAdminBlocked,
     noteAdminFailure,
     openSocket,

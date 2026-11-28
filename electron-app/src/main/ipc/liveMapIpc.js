@@ -6,6 +6,7 @@ const { getResourcePath } = require('../services/appPaths');
 const { getLatestTotalAlertCount, getLatestAlertedRegions, isDataLoaded } = require('../services/alertState');
 const { getLatestOccupiedTerritory } = require('../services/occupiedTerritoryStore');
 const { getLatestThreats } = require('../services/neptunThreatsStore');
+const { getLatestKyivTracks } = require('../services/kyivTracksStore');
 const { getDailyPeaks } = require('../services/dailyPeakStore');
 const { alertTypeName } = require('../services/alertTypes');
 const { consumePendingKyivMode, consumePendingFocusRegion } = require('../windows/liveMapWindow');
@@ -51,6 +52,8 @@ function registerLiveMapIpc() {
     ipcMain.handle('liveMap:getOccupiedTerritory', () => getLatestOccupiedTerritory());
 
     ipcMain.handle('liveMap:getThreats', () => getLatestThreats());
+
+    ipcMain.handle('liveMap:getKyivTracks', () => getLatestKyivTracks());
 
     ipcMain.handle('liveMap:consumePendingKyivMode', () => consumePendingKyivMode());
     ipcMain.handle('liveMap:consumePendingFocusRegion', () => consumePendingFocusRegion());
