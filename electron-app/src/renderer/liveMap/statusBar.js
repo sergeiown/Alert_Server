@@ -20,6 +20,7 @@ function startStatusBar(strings, language) {
     let threatCount = 0;
     let alertPeak = 0;
     let threatPeak = 0;
+    let threatPeakOverride = null;
 
     function syncStatusBarHeight() {
         document.documentElement.style.setProperty('--status-bar-height', `${statusBarEl.offsetHeight}px`);
@@ -35,7 +36,7 @@ function startStatusBar(strings, language) {
             .replace('{alertsPeak}', Math.max(alertPeak, alertCount));
         const threatsLine = strings.liveMapStatusThreatsLine
             .replace('{threats}', threatCount)
-            .replace('{threatsPeak}', Math.max(threatPeak, threatCount));
+            .replace('{threatsPeak}', Math.max(threatPeakOverride === null ? threatPeak : threatPeakOverride, threatCount));
 
         countEl.innerHTML = '';
         [alertsLine, threatsLine].forEach((line) => {
@@ -66,7 +67,12 @@ function startStatusBar(strings, language) {
     refreshAlertCount();
     setInterval(refreshAlertCount, ALERT_COUNT_REFRESH_MS);
 
-    return { setThreatCount, refreshAlertCount };
+    function setThreatPeakOverride(peak) {
+        threatPeakOverride = Number.isFinite(peak) ? peak : null;
+        renderCounts();
+    }
+
+    return { setThreatCount, setThreatPeakOverride, refreshAlertCount };
 }
 
 export { startStatusBar };

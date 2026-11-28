@@ -91,6 +91,7 @@ function rebuild() {
         warnings: usable ? (t.warnings || []).map(cleanWarning) : [],
         lostIds: usable ? t.lostIds || [] : [],
         feed: usable ? state.feed.map(cleanFeedItem) : [],
+        peakToday: usable && state.peak.date === kyivDay(new Date(now)) ? state.peak.max : null,
     };
     state.body = JSON.stringify(payload);
     state.builtAt = now;

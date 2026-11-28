@@ -909,6 +909,7 @@ async function main() {
         if (!kyivThreatsLayer) return;
         const primary = kyivModeActive && kyivThreatsLayer.isPrimary();
         threatsLayer.setSuppressed(primary, primary ? kyivLegendHtml : null);
+        if (!primary) statusBar.setThreatPeakOverride(null);
         syncThreatAttribution();
     };
     const KYIV_FEED_STORE = 'alertServer.kyivFeedVisible';
@@ -933,8 +934,10 @@ async function main() {
             if (kyivModeActive) fitAndLockMinZoom();
         },
         onSourceChange: syncThreatSources,
-        onCountChange: (count) => {
-            if (kyivModeActive && kyivThreatsLayer && kyivThreatsLayer.isPrimary()) statusBar.setThreatCount(count);
+        onCountChange: (count, peak) => {
+            if (!(kyivModeActive && kyivThreatsLayer && kyivThreatsLayer.isPrimary())) return;
+            statusBar.setThreatCount(count);
+            statusBar.setThreatPeakOverride(Number.isFinite(peak) ? peak : count);
         },
         onLegendChange: (html) => {
             kyivLegendHtml = html;
