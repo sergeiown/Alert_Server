@@ -569,12 +569,22 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         const onMap = (n) => Boolean(n.ref) && [...markers.values()].some((e) => e.track && e.track.ref === n.ref);
         const warnPast = (n) => n.state === 'past' || shownBadges[n.warnType] === false;
         const stKey = (n) => (n.kind === 'warning' ? (warnPast(n) ? 'warnPast' : 'warnActive') : n.state || 'confirmed');
-        const iconFor = (n) => (n.kind === 'warning' ? (n.warnType === 'drone' ? 'shahed' : 'cruise') : ICON_KEY_BY_CATEGORY[n.category] || 'unk');
+        const iconKeysFor = (n) => {
+            if (n.kind !== 'warning') return [ICON_KEY_BY_CATEGORY[n.category] || 'unk'];
+            if (n.warnType === 'drone') return ['shahed'];
+            if (n.weapon === 'ballistic') return ['ballistic'];
+            return n.warnType === 'missile' ? ['cruise', 'ballistic', 'hyper'] : ['cruise'];
+        };
+        const feedIcon = (n) => {
+            const keys = iconKeysFor(n);
+            const icon = iconHtml(keys[0], 22);
+            return keys.length > 1 ? icon.replace('<svg ', `<svg data-cycle="${keys.join(',')}" `) : icon;
+        };
         const row = (n) => {
             const go = onMap(n);
             const cls = ['kt-over', go ? 'kt-go' : '', n.id === state.hlId ? 'kt-hl' : '', selRef && n.ref === selRef ? 'kt-sel' : ''].filter(Boolean).join(' ');
             const sources = Number.isFinite(n.sources) ? ` · ${esc(d.src(n.sources))}` : '';
-            return `<div class="${cls}" data-nid="${esc(n.id)}"${go ? ` data-ref="${esc(n.ref)}"` : ''}>${iconHtml(iconFor(n), 22)}<div class="kt-ot">${esc(feedSentence(n))}</div><div class="kt-oside"><span class="kt-otime">${esc(timeOf(n.at))}${sources}</span><span class="kt-st ${esc(stKey(n))}">${esc(d.st[stKey(n)] || '')}</span></div></div>`;
+            return `<div class="${cls}" data-nid="${esc(n.id)}"${go ? ` data-ref="${esc(n.ref)}"` : ''}>${feedIcon(n)}<div class="kt-ot">${esc(feedSentence(n))}</div><div class="kt-oside"><span class="kt-otime">${esc(timeOf(n.at))}${sources}</span><span class="kt-st ${esc(stKey(n))}">${esc(d.st[stKey(n)] || '')}</span></div></div>`;
         };
         const body = shown.length ? shown.map(row).join('') : `<div class="kt-over kt-none"><div class="kt-ot">${esc(d.none)}</div></div>`;
         const html = feed.length && !state.feedOff ? `<div class="kt-feedbox"><button type="button" class="kt-feedhead" data-feed-toggle aria-expanded="${open}"><span>${esc(d.head(feed.length))}</span><span>${open ? d.collapse : d.expand}</span></button><div class="kt-feedlist">${body}</div></div>` : '';
@@ -856,13 +866,14 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
     });
 
     setInterval(() => {
-        const cycle = alertsBox.querySelector('svg[data-cycle]');
-        if (!cycle) return;
-        const keys = cycle.dataset.cycle.split(',');
-        const use = cycle.querySelector('use');
-        const current = (use.getAttribute('href') || '').split('-').pop();
-        const next = keys[(keys.indexOf(current) + 1) % keys.length];
-        use.setAttribute('href', `#kti-${themeName()}-${next}`);
+        [...alertsBox.querySelectorAll('svg[data-cycle]'), ...feedBox.querySelectorAll('svg[data-cycle]')].forEach((cycle) => {
+            const keys = cycle.dataset.cycle.split(',');
+            const use = cycle.querySelector('use');
+            if (!use) return;
+            const current = (use.getAttribute('href') || '').split('-').pop();
+            const next = keys[(keys.indexOf(current) + 1) % keys.length];
+            use.setAttribute('href', `#kti-${themeName()}-${next}`);
+        });
     }, 1600);
     setInterval(tick, TICK_MS);
 
