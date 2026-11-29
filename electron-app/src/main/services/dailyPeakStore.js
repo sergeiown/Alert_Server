@@ -5,7 +5,7 @@ const { loadLocalConfig } = require('./localConfig');
 const { PROXY_URL, getClientVersion, proxyFetch } = require('./proxyConfig');
 
 const CACHE_TTL_MS = 15 * 1000;
-const EMPTY_PEAKS = { alertPeak: 0, threatPeak: 0 };
+const EMPTY_PEAKS = { alertPeak: 0, threatPeak: 0, kyivAlertPeak: 0 };
 
 let cached = null;
 
@@ -22,7 +22,7 @@ async function getDailyPeaks() {
         if (!response.ok) throw new Error(`status ${response.status}`);
 
         const data = await response.json();
-        const peaks = { alertPeak: Number(data.alertPeak) || 0, threatPeak: Number(data.threatPeak) || 0 };
+        const peaks = { alertPeak: Number(data.alertPeak) || 0, threatPeak: Number(data.threatPeak) || 0, kyivAlertPeak: Number(data.kyivAlertPeak) || 0 };
         cached = { data: peaks, fetchedAt: Date.now() };
         return peaks;
     } catch (err) {

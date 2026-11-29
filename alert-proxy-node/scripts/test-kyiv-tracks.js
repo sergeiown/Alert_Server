@@ -101,6 +101,29 @@ server.listen(0, '127.0.0.1', async () => {
     const start = kyiv._kyivDayStartMs(Date.parse('2026-11-29T09:45:30.250Z'));
     assert.equal(new Date(start).toISOString(), '2026-11-28T22:00:00.000Z');
 
+    const { kyivZoneAlertCount } = require('../src/regions');
+    assert.equal(kyivZoneAlertCount({ oblasts: [], raions: [] }), 0);
+    assert.equal(kyivZoneAlertCount({ oblasts: [{ name: 'м. Київ' }], raions: [] }), 1);
+    assert.equal(kyivZoneAlertCount({ oblasts: [{ name: 'м. Київ' }], raions: [{ name: 'Бучанський район' }, { name: 'Білоцерківський район' }, { name: 'Ніжинський район' }] }), 2);
+    assert.equal(kyivZoneAlertCount({ oblasts: [{ name: 'Київська область' }], raions: [] }), 6);
+    assert.equal(kyivZoneAlertCount({ oblasts: [{ name: 'Київська область' }, { name: 'м. Київ' }], raions: [{ name: 'Броварський район' }] }), 7);
+
+    const { kyivZonePeakFromArchive } = require('../src/trends');
+    const dayFrom = Date.parse('2026-11-28T22:00:00.000Z');
+    const dayNow = Date.parse('2026-11-29T10:00:00.000Z');
+    const row = (title, start, end) => ({ location_title: title, started_at: start, finished_at: end });
+    const night = [
+        row('Вишгородський район', '2026-11-28T20:00:00.000Z', '2026-11-28T23:00:00.000Z'),
+        row('Бориспільський район', '2026-11-29T04:20:00.000Z', '2026-11-29T05:05:00.000Z'),
+        row('м. Київ', '2026-11-29T04:27:00.000Z', '2026-11-29T05:13:00.000Z'),
+        row('Бучанський район', '2026-11-29T04:27:10.000Z', '2026-11-29T05:24:00.000Z'),
+        row('Бучанський район', '2026-11-29T04:30:00.000Z', '2026-11-29T05:00:00.000Z'),
+        row('Білоцерківський район', '2026-11-29T04:28:00.000Z', '2026-11-29T05:20:00.000Z'),
+    ];
+    assert.equal(kyivZonePeakFromArchive(night, dayFrom, dayNow), 3);
+    assert.equal(kyivZonePeakFromArchive([row('Київська область', '2026-11-29T01:00:00.000Z', null), row('м. Київ', '2026-11-29T02:00:00.000Z', null)], dayFrom, dayNow), 7);
+    assert.equal(kyivZonePeakFromArchive([], dayFrom, dayNow), 0);
+
     console.log('kyiv tracks: ok');
     server.close();
     process.exit(0);

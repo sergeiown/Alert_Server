@@ -129,6 +129,7 @@ const ALERT_COLUMNS = 'id, location_uid, location_title, location_oblast, alert_
 const selectByStateOrUid = db.prepare(`SELECT ${ALERT_COLUMNS} FROM alert_events WHERE location_oblast = ? OR location_uid = ?`);
 const selectByUid = db.prepare(`SELECT ${ALERT_COLUMNS} FROM alert_events WHERE location_uid = ?`);
 const selectFromDay = db.prepare(`SELECT ${ALERT_COLUMNS} FROM alert_events WHERE started_at >= ?`);
+const selectActiveSince = db.prepare(`SELECT ${ALERT_COLUMNS} FROM alert_events WHERE deleted_at IS NULL AND (finished_at IS NULL OR finished_at > ?)`);
 
 function getRegionAlerts(uid, stateName) {
     return stateName ? selectByStateOrUid.all(stateName, String(uid)) : selectByUid.all(String(uid));
@@ -136,6 +137,10 @@ function getRegionAlerts(uid, stateName) {
 
 function getAlertsFromDay(dayKey) {
     return selectFromDay.all(dayKey);
+}
+
+function getAlertsActiveSince(sinceIso) {
+    return selectActiveSince.all(sinceIso);
 }
 
 function recordThreats(threats, removedIds) {
@@ -216,4 +221,4 @@ function getStats() {
     };
 }
 
-module.exports = { recordActiveAlerts, upsertMany, getRegionAlerts, getAlertsFromDay, recordThreats, pruneOldThreats, pruneOld, getStats, getThreatsSince, getAlertStartsSince };
+module.exports = { recordActiveAlerts, upsertMany, getRegionAlerts, getAlertsFromDay, getAlertsActiveSince, recordThreats, pruneOldThreats, pruneOld, getStats, getThreatsSince, getAlertStartsSince };

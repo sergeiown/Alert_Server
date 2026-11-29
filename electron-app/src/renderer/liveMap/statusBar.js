@@ -21,6 +21,8 @@ function startStatusBar(strings, language) {
     let alertPeak = 0;
     let threatPeak = 0;
     let threatPeakOverride = null;
+    let kyivAlertPeak = 0;
+    let kyivAlertCount = null;
 
     function syncStatusBarHeight() {
         document.documentElement.style.setProperty('--status-bar-height', `${statusBarEl.offsetHeight}px`);
@@ -31,9 +33,11 @@ function startStatusBar(strings, language) {
     }
 
     function renderCounts() {
+        const shownAlerts = kyivAlertCount === null ? alertCount : kyivAlertCount;
+        const shownAlertPeak = kyivAlertCount === null ? alertPeak : kyivAlertPeak;
         const alertsLine = strings.liveMapStatusAlertsLine
-            .replace('{alerts}', alertCount)
-            .replace('{alertsPeak}', Math.max(alertPeak, alertCount));
+            .replace('{alerts}', shownAlerts)
+            .replace('{alertsPeak}', Math.max(shownAlertPeak, shownAlerts));
         const threatsLine = strings.liveMapStatusThreatsLine
             .replace('{threats}', threatCount)
             .replace('{threatsPeak}', Math.max(threatPeakOverride === null ? threatPeak : threatPeakOverride, threatCount));
@@ -53,6 +57,7 @@ function startStatusBar(strings, language) {
         const peaks = await window.alertServerLiveMap.getDailyPeaks();
         alertPeak = peaks.alertPeak;
         threatPeak = peaks.threatPeak;
+        kyivAlertPeak = Number(peaks.kyivAlertPeak) || 0;
         renderCounts();
     }
 
@@ -72,7 +77,12 @@ function startStatusBar(strings, language) {
         renderCounts();
     }
 
-    return { setThreatCount, setThreatPeakOverride, refreshAlertCount };
+    function setKyivAlertCount(count) {
+        kyivAlertCount = Number.isFinite(count) ? count : null;
+        renderCounts();
+    }
+
+    return { setThreatCount, setThreatPeakOverride, setKyivAlertCount, refreshAlertCount };
 }
 
 export { startStatusBar };

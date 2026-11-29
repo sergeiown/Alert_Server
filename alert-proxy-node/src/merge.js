@@ -6,6 +6,8 @@ const lib = require('./lib');
 const neptun = require('./neptun');
 const store = require('./store');
 const perfStats = require('./perfStats');
+const regions = require('./regions');
+const trends = require('./trends');
 const { loadConfig, buildDirectory, createMerger, signatureOf } = require('./mergeCore');
 const tree = require('../resources/locations.json');
 
@@ -110,10 +112,16 @@ function triggerSnapshots(now, result) {
     }
 }
 
+let kyivPeakSignature = null;
+
 function compute(now) {
     const result = merger.update(now, { ia: readIa(), ua: readUa(), np: readNp(), webhook: gateway.getUkraineAlarmWebhookHealth().state });
     current = { result, signature: signatureOf(result), at: now };
     if (result.ready) everReady = true;
+    if (result.ready && current.signature !== kyivPeakSignature) {
+        kyivPeakSignature = current.signature;
+        trends.recordKyivAlertCount(regions.kyivZoneAlertCount(regions.computeAlertedRegions(result.alerts)));
+    }
     return current;
 }
 
@@ -150,6 +158,11 @@ function tick() {
 function start() {
     if (started) return;
     started = true;
+    try {
+        trends.backfillKyivAlertPeak();
+    } catch (err) {
+        console.error('[merge] kyiv peak backfill', err && err.message ? err.message : err);
+    }
     tick();
     setInterval(tick, TICK_MS).unref();
 }

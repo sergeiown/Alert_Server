@@ -16,7 +16,7 @@ let todayCache = null;
 function currentPeaks() {
     const today = lib.kyivDateKey(new Date());
     if (!peaks) peaks = store.get(PEAKS_KEY);
-    if (!peaks || peaks.date !== today) peaks = { date: today, alertPeak: 0, threatPeak: 0 };
+    if (!peaks || peaks.date !== today) peaks = { date: today, alertPeak: 0, threatPeak: 0, kyivAlertPeak: 0 };
     return peaks;
 }
 
@@ -36,9 +36,50 @@ function recordThreatCount(count) {
     }
 }
 
+function recordKyivAlertCount(count) {
+    const state = currentPeaks();
+    if (count > (state.kyivAlertPeak || 0)) {
+        state.kyivAlertPeak = count;
+        store.put(PEAKS_KEY, state);
+    }
+}
+
+const KYIV_ZONE_RAIONS = ['Бучанський район', 'Броварський район', 'Бориспільський район', 'Обухівський район', 'Фастівський район', 'Вишгородський район'];
+
+function kyivDayStartMs(now) {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Kyiv', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(now)).map((p) => [p.type, p.value]));
+    return now - ((Number(parts.hour) * 60 + Number(parts.minute)) * 60 + Number(parts.second)) * 1000 - (now % 1000);
+}
+
+function kyivZoneMembers(title) {
+    if (title === 'м. Київ') return ['city'];
+    if (title === 'Київська область') return KYIV_ZONE_RAIONS;
+    return KYIV_ZONE_RAIONS.includes(title) ? [title] : [];
+}
+
+function kyivZonePeakFromArchive(rows, fromMs, now) {
+    const spans = rows
+        .map((row) => ({ start: Math.max(Date.parse(row.started_at), fromMs), end: row.finished_at ? Date.parse(row.finished_at) : now, members: kyivZoneMembers(row.location_title) }))
+        .filter((span) => span.members.length && Number.isFinite(span.start) && span.end > span.start && span.start <= now);
+    let max = 0;
+    for (const { start } of spans) {
+        const active = new Set();
+        spans.forEach((span) => {
+            if (span.start <= start && span.end > start) span.members.forEach((member) => active.add(member));
+        });
+        if (active.size > max) max = active.size;
+    }
+    return max;
+}
+
+function backfillKyivAlertPeak(now = Date.now()) {
+    const fromMs = kyivDayStartMs(now);
+    recordKyivAlertCount(kyivZonePeakFromArchive(archive.getAlertsActiveSince(new Date(fromMs).toISOString()), fromMs, now));
+}
+
 function getDailyPeaks() {
     const state = currentPeaks();
-    return { date: state.date, alertPeak: state.alertPeak, threatPeak: state.threatPeak };
+    return { date: state.date, alertPeak: state.alertPeak, threatPeak: state.threatPeak, kyivAlertPeak: state.kyivAlertPeak || 0 };
 }
 
 function markBackfillDone() {
@@ -102,4 +143,4 @@ function getTodayStats(monitoredUids) {
     };
 }
 
-module.exports = { recordAlertCount, recordThreatCount, getDailyPeaks, markBackfillDone, isBackfillComplete, getTodayStats };
+module.exports = { recordAlertCount, recordThreatCount, recordKyivAlertCount, backfillKyivAlertPeak, kyivZonePeakFromArchive, getDailyPeaks, markBackfillDone, isBackfillComplete, getTodayStats };

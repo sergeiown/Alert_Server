@@ -134,4 +134,14 @@ function computeKyivRaionStatuses(alerts) {
     });
 }
 
-module.exports = { computeAlertedRegions, computeKyivRaionStatuses };
+const KYIV_ZONE_RAIONS = ['Бучанський район', 'Броварський район', 'Бориспільський район', 'Обухівський район', 'Фастівський район', 'Вишгородський район'];
+
+function kyivZoneAlertCount(aggregated) {
+    const oblastNames = new Set((aggregated.oblasts || []).map((o) => o.name));
+    const raionNames = new Set((aggregated.raions || []).map((r) => r.name));
+    const wholeOblast = oblastNames.has('Київська область');
+    const city = oblastNames.has('м. Київ') ? 1 : 0;
+    return city + KYIV_ZONE_RAIONS.filter((name) => wholeOblast || raionNames.has(name)).length;
+}
+
+module.exports = { computeAlertedRegions, computeKyivRaionStatuses, kyivZoneAlertCount, KYIV_ZONE_RAIONS };

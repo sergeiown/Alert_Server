@@ -7,7 +7,7 @@ import { addRiversLayer } from './rivers.js';
 import { addLabelsLayer } from './labelsLayer.js';
 import { addRegionStatusLayer } from './regionStatus.js';
 import { addOccupiedTerritoryLayer } from './occupiedTerritory.js';
-import { ready as alertedRegionsReady, refresh as refreshAlertedRegions } from './alertedRegionsStore.js';
+import { ready as alertedRegionsReady, refresh as refreshAlertedRegions, subscribe as subscribeAlertedRegions } from './alertedRegionsStore.js';
 import { startStatusBar } from './statusBar.js';
 import { addScreenshotControl } from './screenshot.js';
 import { KYIV_RAION_BORDERS } from './kyivRaionBorders.js';
@@ -194,6 +194,7 @@ async function main() {
     });
 
     let kyivModeActive = false;
+    let syncKyivAlerts = () => {};
     let kyivFeedShown = true;
     let syncThreatAttribution = () => {};
     function applyBaseFit() {
@@ -589,6 +590,7 @@ async function main() {
         labelsLayer.setKyivMode(active);
         threatsLayer.setKyivMode(active);
         kyivThreatsLayer.setKyivMode(active);
+        syncKyivAlerts();
         syncThreatSources();
         syncThreatAttribution();
         if (active) map.dragging.disable();
@@ -899,6 +901,19 @@ async function main() {
     }).observe(document.getElementById('map'));
 
     const statusBar = startStatusBar(strings, settings.language);
+    const KYIV_ZONE_RAIONS = ['Бучанський район', 'Броварський район', 'Бориспільський район', 'Обухівський район', 'Фастівський район', 'Вишгородський район'];
+    let latestRegions = null;
+    const kyivZoneAlerts = (data) => {
+        const oblastNames = new Set(((data && data.oblasts) || []).map((o) => o.name));
+        const raionNames = new Set(((data && data.raions) || []).map((r) => r.name));
+        const wholeOblast = oblastNames.has('Київська область');
+        return (oblastNames.has('м. Київ') ? 1 : 0) + KYIV_ZONE_RAIONS.filter((name) => wholeOblast || raionNames.has(name)).length;
+    };
+    syncKyivAlerts = () => statusBar.setKyivAlertCount(kyivModeActive && latestRegions ? kyivZoneAlerts(latestRegions) : null);
+    subscribeAlertedRegions((data) => {
+        latestRegions = data;
+        syncKyivAlerts();
+    });
 
     const regionStatusLayer = addRegionStatusLayer(map, strings, settings.language);
     const occupiedTerritoryLayer = addOccupiedTerritoryLayer(map);
