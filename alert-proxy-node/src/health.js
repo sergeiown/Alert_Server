@@ -149,7 +149,7 @@ function evaluate(status, flags) {
         add('warn', 'backup', 'no recent database backup');
     }
 
-    if (privateChecks) privateChecks(status).forEach((issue) => add(issue.level, issue.code, issue.message));
+    if (privateChecks) privateChecks(status).forEach((issue) => add(issue.level, issue.code, issue.message, issue.data));
 
     return issues;
 }
