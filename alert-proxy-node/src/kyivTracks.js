@@ -23,10 +23,71 @@ const state = {
 
 const kyivDay = (date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(date);
 
+const PEAK_KEY = 'kyivTracksPeak';
+
+function savePeak() {
+    try {
+        require('./store').put(PEAK_KEY, state.peak);
+    } catch (error) {
+        log(`peak not saved: ${error.message}`);
+    }
+}
+
 function notePeak(count, now) {
     const day = kyivDay(new Date(now));
     if (state.peak.date !== day) state.peak = { date: day, max: 0 };
-    if (count > state.peak.max) state.peak.max = count;
+    if (count > state.peak.max) {
+        state.peak.max = count;
+        savePeak();
+    }
+}
+
+function kyivDayStartMs(now) {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Kyiv', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(now)).map((p) => [p.type, p.value]));
+    return now - ((Number(parts.hour) * 60 + Number(parts.minute)) * 60 + Number(parts.second)) * 1000 - (now % 1000);
+}
+
+function peakFromHistory(records, fromMs, toMs) {
+    const edges = [];
+    for (const record of records) {
+        if (!record || record.kind !== 'published') continue;
+        const start = Date.parse(record.firstFix || (record.track && record.track.confirmedAt));
+        const end = Date.parse(record.closedAt);
+        if (!Number.isFinite(start) || !Number.isFinite(end) || end <= fromMs || start >= toMs) continue;
+        edges.push([Math.max(start, fromMs), 1], [Math.min(end, toMs), -1]);
+    }
+    edges.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    let current = 0;
+    let max = 0;
+    for (const [, step] of edges) {
+        current += step;
+        if (current > max) max = current;
+    }
+    return max;
+}
+
+async function restorePeak() {
+    const now = Date.now();
+    const today = kyivDay(new Date(now));
+    try {
+        const saved = require('./store').get(PEAK_KEY);
+        if (saved && saved.date === today && saved.max > state.peak.max) state.peak = { date: today, max: saved.max };
+    } catch (error) {
+        log(`peak not restored: ${error.message}`);
+    }
+    try {
+        const fromMs = kyivDayStartMs(now);
+        const days = [...new Set([new Date(fromMs).toISOString().slice(0, 10), new Date(now).toISOString().slice(0, 10)])];
+        const records = (await Promise.all(days.map((day) => getJson(`/history/${day}`).then((data) => data.tracks || []).catch(() => [])))).flat();
+        const fromHistory = peakFromHistory(records, fromMs, now);
+        if (state.peak.date !== today) state.peak = { date: today, max: 0 };
+        if (fromHistory > state.peak.max) {
+            state.peak.max = fromHistory;
+            savePeak();
+        }
+    } catch (error) {
+        log(`peak history not read: ${error.message}`);
+    }
 }
 
 let tracksTimer = null;
@@ -132,6 +193,7 @@ function start() {
         rebuild();
         return;
     }
+    restorePeak();
     pollTracks();
     pollFeed();
     tracksTimer = setInterval(pollTracks, TRACKS_POLL_MS);
@@ -166,4 +228,4 @@ function getPublicResponse() {
     return { ...result, headers: { ...result.headers, 'X-Content-Type-Options': 'nosniff' } };
 }
 
-module.exports = { start, getResponse, getPublicResponse, getStatusInfo, cleanTrack, cleanWarning, cleanFeedItem, _state: state, _rebuild: rebuild };
+module.exports = { start, getResponse, getPublicResponse, getStatusInfo, cleanTrack, cleanWarning, cleanFeedItem, _state: state, _rebuild: rebuild, _peakFromHistory: peakFromHistory, _kyivDayStartMs: kyivDayStartMs };

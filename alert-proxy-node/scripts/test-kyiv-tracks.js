@@ -84,6 +84,23 @@ server.listen(0, '127.0.0.1', async () => {
     kyiv._state.reserveSince = Date.now() - 20 * 60 * 1000;
     assert.ok(kyiv.getStatusInfo().reserveForSec >= 20 * 60);
 
+    const at = (hhmm) => `2026-11-29T${hhmm}:00.000Z`;
+    const from = Date.parse(at('00:00'));
+    const to = Date.parse(at('12:00'));
+    const records = [
+        { kind: 'published', firstFix: at('04:00'), closedAt: at('04:20') },
+        { kind: 'published', firstFix: at('04:10'), closedAt: at('04:30') },
+        { kind: 'published', firstFix: at('04:15'), closedAt: at('04:16') },
+        { kind: 'published', firstFix: at('04:30'), closedAt: at('04:40') },
+        { kind: 'internal', firstFix: at('04:05'), closedAt: at('04:50') },
+        { kind: 'published', firstFix: '2026-11-28T20:00:00.000Z', closedAt: '2026-11-28T21:00:00.000Z' },
+        { kind: 'published', firstFix: 'bad', closedAt: at('05:00') },
+    ];
+    assert.equal(kyiv._peakFromHistory(records, from, to), 3);
+    assert.equal(kyiv._peakFromHistory([], from, to), 0);
+    const start = kyiv._kyivDayStartMs(Date.parse('2026-11-29T09:45:30.250Z'));
+    assert.equal(new Date(start).toISOString(), '2026-11-28T22:00:00.000Z');
+
     console.log('kyiv tracks: ok');
     server.close();
     process.exit(0);
