@@ -345,6 +345,10 @@ body {
     visibility: hidden !important;
 }
 
+.screenshot-hide-controls .kt-info {
+    left: 10px;
+}
+
 #screenshotToast {
     position: absolute;
     left: 50%;

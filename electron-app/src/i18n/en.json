@@ -82,6 +82,7 @@
     "liveMapZoomOutTitle": "Zoom out",
     "liveMapLayersTitle": "Map layers",
     "liveMapScreenshotCopied": "Screenshot copied to clipboard",
+    "liveMapScreenshotSaved": "Screenshot saved to downloads",
     "liveMapScreenshotFailed": "Screenshot failed",
     "liveMapLayerAlertStatus": "Alert status",
     "liveMapLayerOccupiedTerritory": "Occupied territories",

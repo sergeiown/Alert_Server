@@ -82,6 +82,7 @@
     "liveMapZoomOutTitle": "Віддалити",
     "liveMapLayersTitle": "Шари мапи",
     "liveMapScreenshotCopied": "Скріншот скопійовано в буфер обміну",
+    "liveMapScreenshotSaved": "Скріншот збережено в завантаження",
     "liveMapScreenshotFailed": "Не вдалося зробити скріншот",
     "liveMapLayerAlertStatus": "Статус тривог",
     "liveMapLayerOccupiedTerritory": "Окуповані території",

@@ -268,6 +268,108 @@
         return null;
     }
 
+    const THUMBNAIL_WIDTH = 240;
+    let snapshotLib = null;
+
+    function loadSnapshotLib() {
+        if (!snapshotLib) {
+            snapshotLib = new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = 'vendor/html-to-image.js';
+                script.onload = () => resolve(window.htmlToImage);
+                script.onerror = () => {
+                    snapshotLib = null;
+                    reject(new Error('snapshot library not loaded'));
+                };
+                document.head.appendChild(script);
+            });
+        }
+        return snapshotLib;
+    }
+
+    let fontCss = null;
+
+    function blobToDataUrl(blob) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(blob);
+        });
+    }
+
+    function loadFontCss() {
+        if (!fontCss) {
+            const base = new URL('fonts/fonts.css', location.href);
+            fontCss = fetch(base)
+                .then((response) => response.text())
+                .then(async (css) => {
+                    const urls = [...new Set([...css.matchAll(/url\(['"]?([^'")]+)['"]?\)/g)].map((match) => match[1]))];
+                    const data = await Promise.all(urls.map((url) => fetch(new URL(url, base)).then((response) => response.blob()).then(blobToDataUrl)));
+                    return urls.reduce((text, url, index) => text.split(url).join(data[index]), css);
+                })
+                .catch(() => {
+                    fontCss = null;
+                    return '';
+                });
+        }
+        return fontCss;
+    }
+
+    async function captureMap() {
+        const [lib, fontEmbedCSS] = await Promise.all([loadSnapshotLib(), loadFontCss()]);
+        const mapEl = document.getElementById('map');
+        const defs = document.getElementById('kt-icon-defs');
+        const home = defs && defs.parentNode;
+        if (defs) mapEl.appendChild(defs);
+        try {
+            return await lib.toCanvas(mapEl, {
+                pixelRatio: window.devicePixelRatio || 1,
+                backgroundColor: getComputedStyle(mapEl).backgroundColor,
+                fontEmbedCSS,
+                filter: (node) => node.id !== 'screenshotToast',
+            });
+        } finally {
+            if (defs && home) home.appendChild(defs);
+        }
+    }
+
+    function thumbnailOf(canvas) {
+        const thumb = document.createElement('canvas');
+        thumb.width = THUMBNAIL_WIDTH;
+        thumb.height = Math.max(1, Math.round((canvas.height / canvas.width) * THUMBNAIL_WIDTH));
+        thumb.getContext('2d').drawImage(canvas, 0, 0, thumb.width, thumb.height);
+        return thumb.toDataURL('image/png');
+    }
+
+    function saveFile(blob) {
+        const link = document.createElement('a');
+        const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
+        link.href = URL.createObjectURL(blob);
+        link.download = `alert-map-${stamp}.png`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    }
+
+    function takeScreenshot() {
+        const canvasPromise = captureMap();
+        const blobPromise = canvasPromise.then((canvas) => new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('empty image'))), 'image/png')));
+        let copied;
+        try {
+            copied = navigator.clipboard.write([new ClipboardItem({ 'image/png': blobPromise })]).then(() => true, () => false);
+        } catch (err) {
+            copied = Promise.resolve(false);
+        }
+        return Promise.all([canvasPromise, blobPromise, copied])
+            .then(([canvas, blob, ok]) => {
+                if (!ok) saveFile(blob);
+                return { ok: true, saved: !ok, thumbnail: thumbnailOf(canvas) };
+            })
+            .catch(() => false);
+    }
+
     window.alertServerLiveMap = {
         kyivFitInsets,
         hasKyivSource: () => Boolean(features.kyiv),
@@ -342,9 +444,7 @@
         onKyivTracksUpdated (callback) {
             kyivListeners.push(callback);
         },
-        takeScreenshot () {
-            return Promise.resolve(false);
-        },
+        takeScreenshot,
         openExternal,
         onForceKyivMode () {},
         onFocusRegion () {},

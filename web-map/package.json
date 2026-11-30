@@ -1,1 +1,1 @@
-{"name":"web-map","private":true,"devDependencies":{"esbuild":"^0.28.2","protomaps-leaflet":"^5.1.0"}}
+{"name":"web-map","private":true,"devDependencies":{"esbuild":"^0.28.2","html-to-image":"^1.11.13","protomaps-leaflet":"^5.1.0"}}

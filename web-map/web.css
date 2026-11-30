@@ -26,8 +26,10 @@ body {
     overflow: hidden;
 }
 
-.leaflet-control-screenshot-wrapper {
-    display: none;
+@media (pointer: coarse), (max-width: 560px), (max-height: 500px) {
+    .leaflet-control-screenshot-wrapper {
+        display: none;
+    }
 }
 
 #webBar {
@@ -410,24 +412,17 @@ body {
     cursor: pointer;
 }
 
-.kt-info {
-    position: fixed;
-    left: 8px;
-    right: 8px;
-    top: auto;
-    bottom: calc(var(--web-bar-height, 44px) + 8px);
-    z-index: 1050;
-    width: auto;
-    max-width: 440px;
-    margin: 0 auto;
-}
-
-@media (min-width: 561px) {
+@media (max-width: 560px), (max-height: 500px) {
     .kt-info {
-        left: 50%;
-        right: auto;
-        width: 440px;
-        transform: translateX(-50%);
+        position: fixed;
+        left: 8px;
+        right: 8px;
+        top: auto;
+        bottom: calc(var(--web-bar-height, 44px) + 8px);
+        z-index: 1050;
+        width: auto;
+        max-width: 440px;
+        margin: 0 auto;
     }
 }
 

@@ -20,7 +20,7 @@ const ScreenshotControl = L.Control.extend({
     },
 });
 
-function showToast(strings, success, thumbnail) {
+function showToast(strings, success, thumbnail, saved) {
     const toast = document.getElementById('screenshotToast');
     toast.textContent = '';
     if (success && thumbnail) {
@@ -32,7 +32,7 @@ function showToast(strings, success, thumbnail) {
     }
     const label = document.createElement('span');
     label.className = 'screenshot-toast-text';
-    label.textContent = success ? strings.liveMapScreenshotCopied : strings.liveMapScreenshotFailed;
+    label.textContent = success ? (saved ? strings.liveMapScreenshotSaved : strings.liveMapScreenshotCopied) : strings.liveMapScreenshotFailed;
     toast.appendChild(label);
     toast.classList.toggle('screenshot-toast-error', !success);
     toast.classList.remove('hidden');
@@ -53,7 +53,7 @@ async function captureAndCopy(strings) {
         mapEl.classList.remove('screenshot-hide-controls');
     }
 
-    showToast(strings, Boolean(result), result && result.thumbnail);
+    showToast(strings, Boolean(result), result && result.thumbnail, Boolean(result && result.saved));
 }
 
 function addScreenshotControl(map, strings) {

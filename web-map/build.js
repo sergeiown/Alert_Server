@@ -4,6 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { buildSync } = require('esbuild');
 
 const ROOT = path.join(__dirname, '..');
 const RENDERER = path.join(ROOT, 'electron-app', 'src', 'renderer', 'liveMap');
@@ -83,6 +84,20 @@ copyDirectory(path.join(ROOT, 'electron-app', 'src', 'renderer', 'shared', 'font
 ['index.html', 'shim.js', 'web.js', 'web.css', 'manifest.webmanifest', 'basemap-light.svg', 'basemap-dark.svg'].forEach((name) =>
     copyFile(path.join(__dirname, name), path.join(OUT, name))
 );
+
+const SNAPSHOT_LICENSE = fs.readFileSync(path.join(__dirname, 'node_modules', 'html-to-image', 'LICENSE'), 'utf-8').trim();
+buildSync({
+    stdin: { contents: "import { toCanvas } from 'html-to-image'; window.htmlToImage = { toCanvas };", resolveDir: __dirname },
+    outfile: path.join(OUT, 'vendor', 'html-to-image.js'),
+    bundle: true,
+    minify: true,
+    format: 'iife',
+    target: 'chrome120',
+    legalComments: 'none',
+    banner: { js: `/* html-to-image
+${SNAPSHOT_LICENSE}
+*/` },
+});
 
 const cssFile = path.join(OUT, 'index.css');
 fs.writeFileSync(cssFile, forceableDarkTheme(fs.readFileSync(cssFile, 'utf-8')));
