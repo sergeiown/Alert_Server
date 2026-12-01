@@ -741,9 +741,9 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         const size = map.getSize();
         const box = container.getBoundingClientRect();
         const infoRect = infoBox.hidden ? null : infoBox.getBoundingClientRect();
-        const infoLeft = Boolean(infoRect && infoRect.left - box.left < 80);
-        const infoRight = Boolean(infoRect && !infoLeft && box.right - infoRect.right < 80 && infoRect.width < size.x * 0.6);
-        const infoBottom = Boolean(infoRect && !infoLeft && !infoRight && infoRect.bottom > box.top + size.y * 0.6);
+        const infoBottom = Boolean(infoRect && infoRect.width > size.x * 0.6 && infoRect.bottom > box.top + size.y * 0.6);
+        const infoLeft = Boolean(infoRect && !infoBottom && infoRect.left - box.left < 80);
+        const infoRight = Boolean(infoRect && !infoBottom && !infoLeft && box.right - infoRect.right < 80);
         const left = infoLeft ? infoRect.right - box.left + PANEL_GAP_PX : 0;
         const feedRect = feedBox.hidden ? null : feedBox.getBoundingClientRect();
         const feedWide = Boolean(feedRect && feedRect.width > size.x * 0.6);
@@ -755,11 +755,9 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         const targetY = bottom > top ? (top + bottom) / 2 : size.y / 2;
         if (atBase && infoBottom) {
             const point = map.latLngToContainerPoint(entry.marker.getLatLng());
-            if (point.y > bottom || point.y < top) {
-                map.setMaxBounds(null);
-                map.panBy([0, point.y - targetY], { animate: true });
-                balanced = true;
-            }
+            map.setMaxBounds(null);
+            map.panBy([0, point.y - targetY], { animate: true });
+            balanced = true;
             return;
         }
         if (atBase) {
