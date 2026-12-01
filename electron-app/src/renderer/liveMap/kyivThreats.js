@@ -552,6 +552,7 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         const html = (missile ? badge(missileKeys(), d.missileThreat, 'missile') : '') + (drone ? badge(['shahed'], d.droneThreat, 'drone') : '');
         if (alertsBox.innerHTML !== html) alertsBox.innerHTML = html;
         alertsBox.hidden = !html;
+        requestAnimationFrame(placeTopBadges);
         return { missile, drone };
     };
 
@@ -667,6 +668,7 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         reserveBox.textContent = d.reserve;
         reserveBox.className = `kt-reserve${isDarkTheme() ? ' dark' : ''}`;
         reserveBox.hidden = !show;
+        if (show) requestAnimationFrame(placeTopBadges);
     };
 
     const clearAll = () => {
@@ -680,6 +682,32 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         infoBox.hidden = true;
         state.feedHtml = null;
     };
+
+    const TOP_BADGE_GAP_PX = 8;
+    const placeTopBadges = () => {
+        const shown = [reserveBox, alertsBox].filter((el) => !el.hidden);
+        if (!shown.length) return;
+        const box = container.getBoundingClientRect();
+        const controls = container.querySelector('.leaflet-top.leaflet-left');
+        const leftEdge = controls ? controls.getBoundingClientRect().right - box.left : 0;
+        const panels = [document.getElementById('statusBar'), feedBox].filter((el) => el && !el.hidden && el.offsetWidth).map((el) => el.getBoundingClientRect());
+        const rightEdge = panels.length ? Math.min(...panels.map((r) => r.left)) - box.left : box.width;
+        const widest = Math.max(...shown.map((el) => el.offsetWidth));
+        const besidePanels = rightEdge - leftEdge >= widest + TOP_BADGE_GAP_PX * 2;
+        const centerX = besidePanels ? (leftEdge + rightEdge) / 2 : (leftEdge + box.width) / 2;
+        let top = besidePanels || !panels.length ? 10 : Math.max(...panels.map((r) => r.bottom)) - box.top + TOP_BADGE_GAP_PX;
+        for (const el of shown) {
+            el.style.left = `${Math.round(centerX)}px`;
+            el.style.top = `${Math.round(top)}px`;
+            top += el.offsetHeight + 4;
+        }
+    };
+    if (window.ResizeObserver) {
+        const observer = new ResizeObserver(() => placeTopBadges());
+        [feedBox, alertsBox, reserveBox].forEach((el) => observer.observe(el));
+        const statusBar = document.getElementById('statusBar');
+        if (statusBar) observer.observe(statusBar);
+    }
 
     const render = () => {
         renderReserve();
@@ -850,6 +878,7 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
     });
     map.on('resize', () => {
         if (state.active) fitFeedHeight();
+        placeTopBadges();
     });
     window.addEventListener('resize', () => {
         if (state.active) fitFeedHeight();
