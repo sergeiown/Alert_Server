@@ -435,6 +435,12 @@ body {
         max-width: none;
     }
 
+    .kt-info,
+    #threatSheet {
+        bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+        z-index: 1150;
+    }
+
     .kt-info {
         max-height: 42vh;
         overflow-y: auto;

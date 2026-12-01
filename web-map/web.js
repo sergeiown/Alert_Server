@@ -153,17 +153,13 @@
         if (event.key === 'Escape') hideThreatSheet();
     });
 
-    web.whenMapReady((api) => {
-        window.alertMapWeb.setThreatSelectHandler((info, latlng, updateOnly) => {
-            if (!info) {
-                hideThreatSheet();
-                return;
-            }
-            if (updateOnly && threatSheet.hidden) return;
+    const phoneLayout = () => window.matchMedia('(max-width: 560px), (max-height: 500px)').matches;
 
+    web.whenMapReady((api) => {
+        const showSheet = (info, latlng, updateOnly) => {
             threatSheetBody.innerHTML = info;
             threatSheet.hidden = false;
-            if (!updateOnly && latlng) {
+            if (!updateOnly && latlng && !api.map.getContainer().classList.contains('kyiv-mode-active')) {
                 const sideLayout = window.matchMedia('(max-height: 500px)').matches;
                 api.map.panInside(
                     latlng,
@@ -172,7 +168,32 @@
                         : { paddingTopLeft: [70, 110], paddingBottomRight: [30, threatSheet.offsetHeight + 24] }
                 );
             }
+        };
+
+        window.alertMapWeb.setThreatSelectHandler((info, latlng, updateOnly) => {
+            if (!info) {
+                hideThreatSheet();
+                return;
+            }
+            if (updateOnly && threatSheet.hidden) return;
+            showSheet(info, latlng, updateOnly);
         });
+
+        api.map.on('popupopen', (event) => {
+            const popup = event.popup;
+            if (!phoneLayout() || !popup.isOpen()) return;
+            const content = popup.getElement() && popup.getElement().querySelector('.leaflet-popup-content');
+            if (!content) return;
+            const info = content.innerHTML;
+            const latlng = popup.getLatLng();
+            api.map.closePopup(popup);
+            showSheet(info, latlng, false);
+        });
+
+        new MutationObserver(() => {
+            const card = document.querySelector('.kt-info');
+            if (card && !card.hidden) hideThreatSheet();
+        }).observe(api.map.getContainer(), { subtree: true, attributes: true, attributeFilter: ['hidden'] });
     });
 
     web.whenMapReady((api) => {
