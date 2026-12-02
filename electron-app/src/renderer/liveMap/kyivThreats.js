@@ -631,7 +631,7 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         const status = !t.doubt && (t.lifecycle === 'confirmed' || t.confirmedAt) ? 'confirmed' : 'doubtful';
         const rows = [];
         const row = (key, value) => {
-            if (value !== null && value !== undefined && value !== '') rows.push(`<div class="kt-ir"><b>${esc(d.labels[key])}</b>${esc(value)}</div>`);
+            if (value !== null && value !== undefined && value !== '') rows.push(`<div class="kt-ir"><b>${esc(d.labels[key])}:</b>${esc(value)}</div>`);
         };
         row('type', cat.model || null);
         row('count', t.count > 1 ? `×${t.count}` : null);
@@ -651,7 +651,7 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         row('eta', z.insideCity ? d.inside : Number.isFinite(z.etaCityMin) ? `${Math.round(z.etaCityMin)} ${d.min}` : null);
         row('raions', z.raions && z.raions.length ? z.raions.slice(0, 5).map((r) => `${raionName(r.name)} ${Math.round(r.etaMin)} ${d.min}`).join(' → ') : null);
         row('closest', Number.isFinite(z.closestApproachKm) && z.closestApproachKm < 30 ? `${z.closestApproachKm} ${d.km}${Number.isFinite(z.closestAtMin) ? ` · ${Math.round(z.closestAtMin)} ${d.min}` : ''}` : null);
-        row('origin', t.origin ? (lang === 'uk' ? String(t.origin) : translit(String(t.origin))) : null);
+        row('origin', t.origin ? (lang === 'uk' ? `з ${t.origin}` : translit(String(t.origin))) : null);
         row('sources', Number.isFinite(t.independentSources) ? String(t.independentSources) : Number.isFinite(t.sourceCount) ? String(t.sourceCount) : null);
         row('status', d.status[status] + (t.doubt && Number.isFinite(t.doubt.quietMinutes) ? ` · ${d.doubtQuiet(t.doubt.quietMinutes)}` : ''));
         row('seen', clock(t.createdAt));
