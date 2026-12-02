@@ -563,6 +563,12 @@ function startNeptunLayer(map, strings, language, onCountChange, readyPromise) {
     const ICON_APPEAR_DROP_PX = 60;
     const ICON_APPEAR_EASING = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
     const KYIV_ICON_SCALE = 1.2;
+    const ZOOM_ICON_STEP = 0.15;
+    const ZOOM_ICON_MAX = 1.75;
+    const zoomIconScale = () => {
+        const steps = Math.max(0, map.getZoom() - map.getMinZoom());
+        return Math.round(Math.min(ZOOM_ICON_MAX, 1 + steps * ZOOM_ICON_STEP) * 20) / 20;
+    };
     const MOVE_DURATION_MS = 1300;
     const MOVE_SPREAD_MS = 200;
     const SHRINK_DURATION_MS = 650;
@@ -1154,7 +1160,7 @@ function startNeptunLayer(map, strings, language, onCountChange, readyPromise) {
         if (!isExtrapolation) valid.forEach((threat) => updateVelocityEstimate(threat));
 
         const pointThreats = isExtrapolation ? valid : valid.map((threat) => withMotion(threat, true));
-        const sizeMultiplier = kyivMode ? KYIV_ICON_SCALE : 1;
+        const sizeMultiplier = kyivMode ? KYIV_ICON_SCALE : zoomIconScale();
         const currentIdsAll = new Set(placed.map((t) => t.id));
         if (selectedThreatId !== null && !currentIdsAll.has(selectedThreatId)) clearSelectedThreat();
         [displayById, correctionById, headingCache].forEach((store) => {
@@ -1308,7 +1314,8 @@ function startNeptunLayer(map, strings, language, onCountChange, readyPromise) {
                 if (el) el.style.transition = `opacity ${MARKER_FADE_MS}ms ease, transform ${MOVE_DURATION_MS}ms ease`;
                 marker.setLatLng([lat, lon]);
                 if (marker._sig !== sig) {
-                    animateIconSwap(marker, () => clusterIcon(threatsIn.length, typeKey, allUncertain, sizeMultiplier));
+                    if (isZoomEvent) marker.setIcon(clusterIcon(threatsIn.length, typeKey, allUncertain, sizeMultiplier));
+                    else animateIconSwap(marker, () => clusterIcon(threatsIn.length, typeKey, allUncertain, sizeMultiplier));
                     marker._sig = sig;
                 }
                 if (marker.getTooltip()) marker.setTooltipContent(info);
@@ -1344,7 +1351,11 @@ function startNeptunLayer(map, strings, language, onCountChange, readyPromise) {
                 }
                 existing.setLatLng(latlng);
                 existing._truePos = [threat.lat, threat.lon];
-                if (existing._typeSig !== typeSig) {
+                if (existing._typeSig !== typeSig && isZoomEvent) {
+                    existing.setIcon(threatIcon(threat, sizeMultiplier, showCount));
+                    existing._headingDeg = headingOf(threat);
+                    existing._typeSig = typeSig;
+                } else if (existing._typeSig !== typeSig) {
                     animateIconSwap(
                         existing,
                         () => threatIcon(threat, sizeMultiplier, showCount),
