@@ -6,6 +6,7 @@ const { PROXY_URL, getClientVersion, proxyFetch } = require('./proxyConfig');
 
 const SILENT_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
 const POLICY_TIMEOUT_MS = 8000;
+const PROMPT_POSTPONE_LIMIT_MS = 3 * 60 * 60 * 1000;
 
 function compareVersions(a, b) {
     const left = String(a).split('.').map((part) => parseInt(part, 10) || 0);
@@ -45,4 +46,11 @@ function resolveMode(currentVersion, policy, now) {
     return { kind: 'silent' };
 }
 
-module.exports = { fetchPolicy, resolveMode, compareVersions };
+function decideOnAlert(kind, alertActive, postponedSinceMs, now) {
+    if (kind === 'silent' || !alertActive) return 'proceed';
+    if (kind === 'normal') return 'postpone';
+    if (postponedSinceMs !== null && now - postponedSinceMs >= PROMPT_POSTPONE_LIMIT_MS) return 'proceed';
+    return 'retry';
+}
+
+module.exports = { fetchPolicy, resolveMode, compareVersions, decideOnAlert, PROMPT_POSTPONE_LIMIT_MS };

@@ -8,7 +8,7 @@ const settingsStore = require('./settingsStore');
 const { setTemporaryTooltip, clearTemporaryTooltip } = require('./tray');
 const { getLatestMatchedAlerts } = require('./alertState');
 const { askToUpdate } = require('../windows/updatePromptWindow');
-const { fetchPolicy, resolveMode } = require('./updatePolicy');
+const { fetchPolicy, resolveMode, decideOnAlert } = require('./updatePolicy');
 const { extractHighlights } = require('./releaseHighlights');
 const { getDictionary } = require('../../i18n/i18n');
 const {
@@ -24,6 +24,12 @@ autoUpdater.autoInstallOnAppQuit = true;
 let updateBusy = false;
 let manualCheck = false;
 let silentInstall = false;
+let promptPostponedSince = null;
+let retryTimer = null;
+
+const RETRY_MS = 15 * 60 * 1000;
+const QUIET_CHECK_MS = 60 * 1000;
+const QUIET_CHECKS_NEEDED = 5;
 
 autoUpdater.on('checking-for-update', () => {
     logEvent('Checking for updates (GitHub Releases)', 'NETWORK');
@@ -38,15 +44,29 @@ autoUpdater.on('update-available', async (info) => {
 
     if (updateBusy) return;
 
-    if (!manualCheck && getLatestMatchedAlerts().length) {
-        logEvent(`Update prompt for ${info.version} postponed: alert is active in a monitored region`, 'INFO');
-        return;
-    }
-
+    const manual = manualCheck;
     updateBusy = true;
 
     const settings = settingsStore.getSettings();
     const mode = resolveMode(app.getVersion(), await fetchPolicy(), Date.now());
+    const alertActive = !manual && getLatestMatchedAlerts().length > 0;
+    const decision = decideOnAlert(mode.kind, alertActive, promptPostponedSince, Date.now());
+
+    if (decision !== 'proceed') {
+        updateBusy = false;
+        if (decision === 'retry') {
+            if (promptPostponedSince === null) promptPostponedSince = Date.now();
+            if (!retryTimer) {
+                retryTimer = setTimeout(() => {
+                    retryTimer = null;
+                    checkForUpdates();
+                }, RETRY_MS);
+            }
+        }
+        logEvent(`Update prompt for ${info.version} (${mode.kind}) postponed: alert is active in a monitored region`, 'INFO');
+        return;
+    }
+    promptPostponedSince = null;
 
     if (mode.kind === 'silent') {
         logEvent(`Update ${info.version} is mandatory and past its grace period - downloading silently`, 'INFO');
@@ -80,12 +100,12 @@ autoUpdater.on('download-progress', (progress) => {
 autoUpdater.on('update-downloaded', (info) => {
     if (silentInstall) {
         silentInstall = false;
-        updateBusy = false;
-        logEvent(`Update ${info.version} downloaded - it will be installed on the next restart`, 'INFO');
+        logEvent(`Update ${info.version} downloaded - it will be installed at a quiet moment`, 'INFO');
         new Notification({
             title: 'Alert Server',
             body: getDictionary(settingsStore.getSettings().language).updateSilentReady.replace('{version}', info.version),
         }).show();
+        installAtQuietMoment(info.version);
         return;
     }
 
@@ -107,6 +127,21 @@ autoUpdater.on('error', (err) => {
     clearTemporaryTooltip();
     closeUpdateProgressWindow();
 });
+
+function installAtQuietMoment(version) {
+    let quietChecks = 0;
+    const timer = setInterval(() => {
+        quietChecks = getLatestMatchedAlerts().length ? 0 : quietChecks + 1;
+        if (quietChecks < QUIET_CHECKS_NEEDED) return;
+        clearInterval(timer);
+        logEvent(`Installing update ${version} silently: no active alert in monitored regions`, 'INFO');
+        new Notification({
+            title: 'Alert Server',
+            body: getDictionary(settingsStore.getSettings().language).updateSilentInstalling.replace('{version}', version),
+        }).show();
+        setTimeout(() => autoUpdater.quitAndInstall(true, true), 3000);
+    }, QUIET_CHECK_MS);
+}
 
 function checkForUpdates() {
     autoUpdater.checkForUpdates();
