@@ -102,7 +102,9 @@ function ensureView(name) {
         }
         relayoutSoon();
     });
-    view.webContents.loadFile(path.join(rendererDir, definition.page, 'index.html'));
+    const query = name === 'settings' && pendingSettingsSection ? { open: pendingSettingsSection } : undefined;
+    pendingSettingsSection = null;
+    view.webContents.loadFile(path.join(rendererDir, definition.page, 'index.html'), query ? { query } : undefined);
     views.set(name, view);
     layoutViews();
     return view;
@@ -277,6 +279,13 @@ function createHubWindow() {
     return hubWindow;
 }
 
+let pendingSettingsSection = null;
+
+function openSettingsAt(section) {
+    pendingSettingsSection = section;
+    return showHub('settings');
+}
+
 function showHub(view = null) {
     const isNewWindow = !hubWindow || hubWindow.isDestroyed();
     if (isNewWindow) {
@@ -341,4 +350,5 @@ module.exports = {
     currentState,
     minimizeHub,
     toggleMaximizeHub,
+    openSettingsAt,
 };

@@ -15,9 +15,9 @@ function registerSettingsIpc() {
         logEvent(`Setting changed: ${key} = ${value && typeof value === 'object' ? JSON.stringify(value) : value}`, 'INFO');
 
         if (key === 'language') {
-
             setTimeout(() => {
-                app.relaunch();
+                const args = process.argv.slice(1).filter((arg) => !arg.startsWith('--open-settings'));
+                app.relaunch({ args: [...args, '--open-settings=general'] });
                 app.exit();
             }, 200);
         }

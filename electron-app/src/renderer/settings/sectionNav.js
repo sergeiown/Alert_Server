@@ -116,6 +116,8 @@ function setupSectionNav(strings) {
     new MutationObserver(syncHint).observe(summary, { childList: true, characterData: true, subtree: true });
     syncHint();
     arrange();
+    const requested = new URLSearchParams(location.search).get('open');
+    if (ORDER.includes(requested)) open(requested);
 }
 
 export { setupSectionNav };

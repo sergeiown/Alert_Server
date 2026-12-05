@@ -39,7 +39,7 @@ const { startServerNotices } = require('./services/serverNotice');
 const { installHandlers } = require('./services/crashRestart');
 const { startConnectivityMonitor } = require('./services/connectivityMonitor');
 const { delayedCheckForUpdates } = require('./services/updater');
-const { showHub } = require('./windows/hubWindow');
+const { showHub, openSettingsAt } = require('./windows/hubWindow');
 
 const LEGACY_APP_DIR = 'd:\\Projects\\Current_Alert';
 
@@ -94,7 +94,9 @@ app.whenReady().then(() => {
     registerDialogIpc();
 
     createTray();
-    if (settingsStore.getSettings().showHubOnStartup) showHub('home');
+    const openSettingsArg = process.argv.find((arg) => arg.startsWith('--open-settings'));
+    if (openSettingsArg) openSettingsAt(openSettingsArg.split('=')[1] || null);
+    else if (settingsStore.getSettings().showHubOnStartup) showHub('home');
     delayedCheckForUpdates();
     startOccupiedTerritoryRefresh();
     startWeaponStatsRefresh();
