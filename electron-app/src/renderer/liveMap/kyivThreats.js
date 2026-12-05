@@ -138,6 +138,7 @@ const DICT = {
         sides: ['північ', 'північний схід', 'схід', 'південний схід', 'південь', 'південний захід', 'захід', 'північний захід'],
         inside: 'у межах міста', loiter: 'кружляє', heading: (side, eta) => `курс ${side}${eta ? `, до міста ${eta} хв` : ''}`,
         warn: { missile: 'Можливий ракетний обстріл', drone: 'Можлива атака дронів', air: 'Можлива повітряна загроза' }, from: 'з напрямку ',
+        launch: (count, eta) => [`Пуски ракет${count ? `, до ${count}` : ''}`, eta ? `підліт до Києва орієнтовно ${eta}` : ''].filter(Boolean).join(' · '),
         st: { confirmed: 'підтверджена', doubtful: 'сумнівна', lost: 'втрачено', warnActive: 'загроза активна', warnPast: 'загроза минула' },
         src: (n) => `${n} дж.`, none: 'Нових загроз наразі немає', noPlace: 'без чіткої локалізації', head: (n) => `Стрічка: сповіщень ${n} за 12 год`, expand: 'розгорнути ▾', collapse: 'згорнути ▴',
         missileThreat: 'Загроза ракетного обстрілу', droneThreat: 'Загроза атаки дронів', reserve: 'Дані для Києва тимчасово з резервного джерела',
@@ -163,6 +164,7 @@ const DICT = {
         sides: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'],
         inside: 'inside the city', loiter: 'loitering', heading: (side, eta) => `heading ${side}${eta ? `, ${eta} min to city` : ''}`,
         warn: { missile: 'Possible missile attack', drone: 'Possible drone attack', air: 'Possible air threat' }, from: 'from ',
+        launch: (count, eta) => [`Missiles launched${count ? `, up to ${count}` : ''}`, eta ? `expected over Kyiv around ${eta}` : ''].filter(Boolean).join(' · '),
         st: { confirmed: 'confirmed', doubtful: 'doubtful', lost: 'lost', warnActive: 'threat active', warnPast: 'threat past' },
         src: (n) => `${n} ${n === 1 ? 'source' : 'sources'}`, none: 'No new threats for now', noPlace: 'location not specific', head: (n) => `Feed: ${n} notices in 12 h`, expand: 'expand ▾', collapse: 'collapse ▴',
         missileThreat: 'Missile attack threat', droneThreat: 'Drone attack threat', reserve: 'Kyiv data temporarily from the backup source',
@@ -295,7 +297,7 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         return [...new Set(list)].map((name) => (lang === 'uk' ? name : /\sрайон$/i.test(name) ? `${translit(name.replace(/\sрайон$/i, ''))} District` : translit(name))).join(', ');
     };
     const feedSentence = (n) => {
-        if (n.kind === 'warning' && n.warnType) return (d.warn[n.warnType] || d.warn.air) + (n.origin ? ` · ${d.from}${lang === 'uk' ? n.origin : translit(n.origin)}` : '');
+        if (n.kind === 'warning' && n.warnType) return (n.launch ? `${d.launch(n.launchCount, n.etaKyiv)} · ` : '') + (d.warn[n.warnType] || d.warn.air) + (n.origin ? ` · ${d.from}${lang === 'uk' ? n.origin : translit(n.origin)}` : '');
         if (!n.category || !n.place) return '';
         const name = (d.cat[n.category] || n.category) + (n.count > 1 ? ` ×${n.count}` : '');
         let motion = '';
