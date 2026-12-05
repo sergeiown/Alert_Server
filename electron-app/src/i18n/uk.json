@@ -248,6 +248,8 @@
     "dialogYes": "Так",
     "dialogCancel": "Скасувати",
     "dialogClose": "Закрити",
+    "serverNoticeWindowTitle": "Alert Server - Повідомлення",
+    "serverNoticeOpenLink": "Докладніше",
     "clearRegionsConfirm": "Прибрати всі регіони з відстеження?",
     "forecastWindowTitle": "Alert Server - Прогноз",
     "forecastHeader": "Прогноз по регіонах моніторингу",

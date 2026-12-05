@@ -248,6 +248,8 @@
     "dialogYes": "Yes",
     "dialogCancel": "Cancel",
     "dialogClose": "Close",
+    "serverNoticeWindowTitle": "Alert Server - Message",
+    "serverNoticeOpenLink": "Learn more",
     "clearRegionsConfirm": "Remove all regions from monitoring?",
     "forecastWindowTitle": "Alert Server - Forecast",
     "forecastHeader": "Forecast by monitored region",
