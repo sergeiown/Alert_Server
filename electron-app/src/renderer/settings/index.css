@@ -264,7 +264,8 @@ body {
     margin-left: 18px;
 }
 
-.settings-pane label:has(input:disabled) {
+.settings-pane label:has(input:disabled),
+.settings-pane label:has(> select:disabled) {
     opacity: 0.5;
 }
 

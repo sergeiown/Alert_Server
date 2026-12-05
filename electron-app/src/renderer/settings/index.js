@@ -29,6 +29,9 @@ const alertSoundVolumeInput = document.getElementById('alertSoundVolume');
 const alertSoundVolumeValue = document.getElementById('alertSoundVolumeValue');
 const alertSoundTestButton = document.getElementById('alertSoundTest');
 const duckOtherSoundsInput = document.getElementById('duckOtherSounds');
+const quietHoursEnabledInput = document.getElementById('quietHoursEnabled');
+const quietHoursFromInput = document.getElementById('quietHoursFrom');
+const quietHoursToInput = document.getElementById('quietHoursTo');
 const updateCheckIntervalHoursInput = document.getElementById('updateCheckIntervalHours');
 const languageInput = document.getElementById('language');
 const themeInput = document.getElementById('theme');
@@ -62,6 +65,10 @@ function applyStrings(strings) {
     testRunning.textContent = strings.alertSoundTestStop;
     alertSoundTestButton.replaceChildren(testIdle, testRunning);
     document.getElementById('duckOtherSoundsLabel').textContent = strings.duckOtherSoundsLabel;
+    document.getElementById('quietHoursLabel').textContent = strings.quietHoursLabel;
+    document.getElementById('quietHoursHint').textContent = strings.quietHoursHint;
+    document.getElementById('quietHoursFromLabel').textContent = strings.quietHoursFromLabel;
+    document.getElementById('quietHoursToLabel').textContent = strings.quietHoursToLabel;
     document.getElementById('updateCheckIntervalLabel').textContent = strings.updateCheckIntervalLabel;
     document.getElementById('languageLabel').textContent = strings.languageLabel;
     document.getElementById('themeLabel').textContent = strings.themeLabel;
@@ -109,11 +116,19 @@ function updateNotifyDisabledState() {
     }
 }
 
+function updateQuietHoursDisabledState() {
+    const soundOff = alertSoundModeInput.value === 'none';
+    quietHoursEnabledInput.disabled = soundOff;
+    quietHoursFromInput.disabled = soundOff || !quietHoursEnabledInput.checked;
+    quietHoursToInput.disabled = soundOff || !quietHoursEnabledInput.checked;
+}
+
 function updateSoundCountDisabledState() {
     alertSoundCountInput.disabled = alertSoundModeInput.value === 'none';
     alertSoundVolumeInput.disabled = alertSoundModeInput.value === 'none';
     duckOtherSoundsInput.disabled = alertSoundModeInput.value === 'none';
     alertSoundTestButton.disabled = alertSoundModeInput.value === 'none';
+    updateQuietHoursDisabledState();
 }
 
 async function initGeneralSettings(settings, strings) {
@@ -129,6 +144,13 @@ async function initGeneralSettings(settings, strings) {
     alertSoundCountInput.value = settings.alertSoundCount;
     alertSoundVolumeInput.value = settings.alertSoundVolume;
     duckOtherSoundsInput.checked = settings.duckOtherSounds;
+    [quietHoursFromInput, quietHoursToInput].forEach((select) => {
+        select.replaceChildren(...Array.from({ length: 24 }, (_, hour) => new Option(`${String(hour).padStart(2, '0')}:00`, String(hour))));
+    });
+    quietHoursEnabledInput.checked = settings.quietHoursEnabled;
+    quietHoursFromInput.value = String(settings.quietHoursFrom);
+    quietHoursToInput.value = String(settings.quietHoursTo);
+    updateQuietHoursDisabledState();
     alertSoundVolumeValue.textContent = `${settings.alertSoundVolume}%`;
     updateCheckIntervalHoursInput.value = settings.updateCheckIntervalHours;
     languageInput.value = settings.language;
@@ -185,6 +207,16 @@ async function initGeneralSettings(settings, strings) {
     alertSoundTestButton.addEventListener('click', async () => {
         const started = await window.alertServer.testSound();
         alertSoundTestButton.classList.toggle('running', started);
+    });
+    quietHoursEnabledInput.addEventListener('change', () => {
+        window.alertServer.setSetting('quietHoursEnabled', quietHoursEnabledInput.checked);
+        updateQuietHoursDisabledState();
+    });
+    quietHoursFromInput.addEventListener('change', () => {
+        window.alertServer.setSetting('quietHoursFrom', Number(quietHoursFromInput.value));
+    });
+    quietHoursToInput.addEventListener('change', () => {
+        window.alertServer.setSetting('quietHoursTo', Number(quietHoursToInput.value));
     });
     duckOtherSoundsInput.addEventListener('change', () => {
         window.alertServer.setSetting('duckOtherSounds', duckOtherSoundsInput.checked);

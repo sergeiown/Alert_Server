@@ -21,6 +21,7 @@ const { transliterate } = require('./transliterate');
 const { t } = require('../../i18n/i18n');
 const serverClock = require('./serverClock');
 const { createThrottle } = require('./notificationThrottle');
+const quietHours = require('./quietHours');
 
 const ALERT_COLOR = '#dc2626';
 const CANCEL_COLOR = '#16a34a';
@@ -81,14 +82,14 @@ function isAlertActivityRecent(withinMs) {
     return Date.now() - lastAlertActivityAt < withinMs;
 }
 
-function resolveSound(soundKind) {
-    if (!soundKind) return null;
+function resolveSound(soundKind, urgent) {
+    if (!soundKind || !quietHours.soundAllowed(urgent)) return null;
     const settings = settingsStore.getSettings();
     return soundFor(soundKind, settings.alertSoundMode, settings.language, settings.alertSoundCount, settings.alertSoundVolume, settings.duckOtherSounds);
 }
 
-function playStandalone(soundKind) {
-    const spec = resolveSound(soundKind);
+function playStandalone(soundKind, urgent) {
+    const spec = resolveSound(soundKind, urgent);
     if (spec) playFor(Symbol(soundKind), spec);
 }
 
@@ -121,6 +122,7 @@ function showDigest(kind, entries) {
                 entries.map((entry) => ({ name: entry.meta.name, level: kind === 'end' ? null : entry.meta.level, parts: entry.meta.typeName ? [entry.meta.typeName] : [] }))
             ),
         soundKind: digestSoundKind(kind, entries),
+        urgent: !isEnd && worst === 'red',
         ...effects(isEnd ? profileOf('end') : summaryProfile(worst)),
     });
 }
@@ -195,7 +197,7 @@ function describeDurationRange(entries, language) {
 }
 
 function createNotification(title, body, iconName, onClick, autoCloseMs) {
-    const options = { title, body };
+    const options = { title, body, silent: !quietHours.soundAllowed(false) };
     if (iconName) options.icon = getResourcePath('icons', iconName);
     const notification = new Notification(options);
 
@@ -325,7 +327,7 @@ async function notifyWithMap(options) {
     return notifyWithMapNow(options);
 }
 
-async function notifyWithMapNow({ uid, uids, title, bodyLines, iconName, color, onClick, silent, soundKind, emergency, autoCloseMs, closeKey }) {
+async function notifyWithMapNow({ uid, uids, title, bodyLines, iconName, color, onClick, silent, soundKind, urgent, emergency, autoCloseMs, closeKey }) {
     let heroImagePath = null;
     const regions = [...new Map((uids || [uid]).map((u) => getMapRegion(u)).filter(Boolean).map((region) => [JSON.stringify(region), region])).values()];
 
@@ -343,8 +345,8 @@ async function notifyWithMapNow({ uid, uids, title, bodyLines, iconName, color, 
         heroImagePath,
         iconName,
         onClick,
-        silent,
-        sound: resolveSound(soundKind),
+        silent: silent || !quietHours.soundAllowed(urgent),
+        sound: resolveSound(soundKind, urgent),
         emergency,
         autoCloseMs: autoCloseMs === undefined ? DURATION_MS.standard : autoCloseMs,
         closeKey,
@@ -517,6 +519,7 @@ function notifyLevelChanges(events, ctx) {
             iconName: iconForLevel(worst),
             color: levelColor(worst),
             soundKind: events.some((event) => event.type === 'escalate') ? 'up' : events.some((event) => event.type === 'deescalate') ? 'down' : null,
+            urgent: worst === 'red' && events.some((event) => event.type !== 'deescalate'),
             ...effects(worst === 'red' && events.some((event) => event.type === 'escalate') ? summaryProfile(worst) : profileOf('levelChange')),
         });
     }
@@ -556,6 +559,7 @@ function notifyLevelChanges(events, ctx) {
                 meta: { name, level },
                 critical: event.type === 'escalate' && level === 'red',
                 soundKind: event.type === 'escalate' ? 'up' : event.type === 'deescalate' ? 'down' : null,
+                urgent: level === 'red' && event.type !== 'deescalate',
                 ...effects(event.type === 'escalate' && level === 'red' ? profileOf('escalateRed') : profileOf('levelChange')),
                 closeKey: ctx.keyOf ? ctx.keyOf(event) : undefined,
             });
@@ -563,7 +567,7 @@ function notifyLevelChanges(events, ctx) {
     }
 
     if (!ctx.canNotify) {
-        if (events.some((event) => event.type === 'escalate')) playStandalone('up');
+        if (events.some((event) => event.type === 'escalate')) playStandalone('up', events.some((event) => event.type === 'escalate' && event.to === 'red'));
         else if (events.some((event) => event.type === 'deescalate')) playStandalone('down');
     }
 
@@ -638,6 +642,7 @@ function startNotificationOptions(alert, language, alertCount) {
         meta: { name: locationName, level: alert.alert_level, typeName: String(typeName).toLowerCase() },
         critical: alert.alert_level === 'red',
         soundKind: 'start',
+        urgent: alert.alert_level === 'red',
         ...effects(startProfile(alert.alert_level)),
         closeKey: alertKey(alert),
     };
@@ -714,6 +719,7 @@ function processAlerts(matchedAlerts, allAlerts) {
             iconName: iconForLevel(worst),
             color: levelColor(worst),
             soundKind: 'start',
+            urgent: worst === 'red',
             ...effects(summaryProfile(worst)),
         });
     }
@@ -731,7 +737,7 @@ function processAlerts(matchedAlerts, allAlerts) {
         logEvent(`Alert ${alert.alert_type}${levelSuffix}: ${alert.location_lat || alert.location_title}${stale ? ' (already active before this check)' : ''}`, 'ALERT');
     });
 
-    if (!canNotify && freshStarts.length) playStandalone('start');
+    if (!canNotify && freshStarts.length) playStandalone('start', freshStarts.some((event) => event.item.raw.alert_level === 'red'));
 
     notifyLevelChanges(levelEvents, {
         settings,
@@ -906,6 +912,7 @@ function processKyivDistricts(kyivRaions) {
             bodyLines: [],
             iconName: iconForLevel(worst),
             color: levelColor(worst),
+            urgent: worst === 'red',
             ...effects(summaryProfile(worst)),
         });
     }
@@ -942,6 +949,7 @@ function processKyivDistricts(kyivRaions) {
                 kind: 'start',
                 meta: { name: displayName, level: district.alertLevel },
                 critical: district.alertLevel === 'red',
+                urgent: district.alertLevel === 'red',
                 ...effects(startProfile(district.alertLevel)),
                 closeKey: `kyiv:${district.name}`,
             });
