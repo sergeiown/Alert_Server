@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE for details.
 
 import { tileSvg } from './tileIcons.js';
+import { seasonalScene } from './seasonal/index.js';
 
 const hub = window.alertServerHub;
 
@@ -17,9 +18,16 @@ const maximizeGlyph = document.getElementById('maximizeGlyph');
 const restoreGlyph = document.getElementById('restoreGlyph');
 const maximizeButton = document.getElementById('maximizeButton');
 const statusTile = document.querySelector('.status-tile');
+const seasonalLayer = document.getElementById('seasonalLayer');
+const statusGreeting = document.getElementById('statusGreeting');
+const darkScheme = window.matchMedia('(prefers-color-scheme: dark)');
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 let strings = null;
 let currentView = 'home';
+let seasonalDecor = 'auto';
+let lastAlerting = false;
+let shownSceneKey = null;
 
 const TILE_CAPTION_KEYS = {
     status: 'menuStatus',
@@ -58,9 +66,44 @@ function applyState(state) {
     if (state.view === 'home') refreshSummary();
 }
 
+function clearSeasonal() {
+    shownSceneKey = null;
+    seasonalLayer.replaceChildren();
+    statusGreeting.hidden = true;
+}
+
+function applyMotionPreference() {
+    const svg = seasonalLayer.querySelector('svg');
+    if (!svg) return;
+    if (reducedMotion.matches) svg.pauseAnimations();
+    else svg.unpauseAnimations();
+}
+
+function renderSeasonal() {
+    if (seasonalDecor === 'off' || lastAlerting) {
+        clearSeasonal();
+        return;
+    }
+    const scene = seasonalScene(new Date(), darkScheme.matches);
+    if (!scene) {
+        clearSeasonal();
+        return;
+    }
+    if (scene.key === shownSceneKey) return;
+    shownSceneKey = scene.key;
+    seasonalLayer.innerHTML = scene.svg;
+    statusGreeting.textContent = `✦ ${strings[scene.captionKey] || ''}`;
+    statusGreeting.style.color = scene.color;
+    statusGreeting.hidden = false;
+    applyMotionPreference();
+}
+
 async function refreshSummary() {
-    const summary = await hub.getSummary();
+    const [summary, settings] = await Promise.all([hub.getSummary(), hub.getSettings()]);
+    seasonalDecor = settings.seasonalDecor;
     const alerting = summary.activeCount > 0;
+    lastAlerting = alerting;
+    renderSeasonal();
     const yellowOnly = alerting && summary.level === 'yellow';
     statusTile.classList.toggle('alerting', alerting);
     statusTile.classList.toggle('level-yellow', yellowOnly);
@@ -126,6 +169,10 @@ async function main() {
     document.getElementById('closeButton').addEventListener('click', () => hub.close());
     document.getElementById('minimizeButton').addEventListener('click', () => hub.minimize());
     maximizeButton.addEventListener('click', () => hub.toggleMaximize());
+
+    seasonalDecor = settings.seasonalDecor;
+    darkScheme.addEventListener('change', renderSeasonal);
+    reducedMotion.addEventListener('change', applyMotionPreference);
 
     hub.onState(applyState);
     applyState(await hub.getState());

@@ -31,6 +31,7 @@ const duckOtherSoundsInput = document.getElementById('duckOtherSounds');
 const updateCheckIntervalHoursInput = document.getElementById('updateCheckIntervalHours');
 const languageInput = document.getElementById('language');
 const themeInput = document.getElementById('theme');
+const seasonalDecorInput = document.getElementById('seasonalDecor');
 
 function applyStrings(strings) {
     document.title = strings.windowTitle;
@@ -64,6 +65,9 @@ function applyStrings(strings) {
     document.getElementById('themeLightOption').textContent = strings.themeLight;
     document.getElementById('themeDarkOption').textContent = strings.themeDark;
     document.getElementById('themeSystemOption').textContent = strings.themeSystem;
+    document.getElementById('seasonalDecorLabel').textContent = strings.seasonalDecorLabel;
+    document.getElementById('seasonalDecorAutoOption').textContent = strings.seasonalDecorAuto;
+    document.getElementById('seasonalDecorOffOption').textContent = strings.seasonalDecorOff;
     document.getElementById('settingsGroupGeneral').textContent = strings.settingsGroupGeneral;
     document.getElementById('settingsGroupNotifications').textContent = strings.settingsGroupNotifications;
     document.getElementById('settingsGroupSound').textContent = strings.settingsGroupSound;
@@ -123,6 +127,7 @@ async function initGeneralSettings(settings, strings) {
     updateCheckIntervalHoursInput.value = settings.updateCheckIntervalHours;
     languageInput.value = settings.language;
     themeInput.value = settings.theme;
+    seasonalDecorInput.value = settings.seasonalDecor;
     runAtStartupInput.checked = await window.alertServer.getLoginItem();
 
     updateNotifyDisabledState();
@@ -185,6 +190,9 @@ async function initGeneralSettings(settings, strings) {
     });
     themeInput.addEventListener('change', () => {
         window.alertServer.setSetting('theme', themeInput.value);
+    });
+    seasonalDecorInput.addEventListener('change', () => {
+        window.alertServer.setSetting('seasonalDecor', seasonalDecorInput.value);
     });
     minimizeToTrayOnCloseInput.addEventListener('change', () => {
         window.alertServer.setSetting('minimizeToTrayOnClose', minimizeToTrayOnCloseInput.checked);

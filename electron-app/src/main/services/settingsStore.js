@@ -8,6 +8,7 @@ const notifyProfile = require('./notifyProfile');
 const defaultSettings = {
     language: 'English',
     theme: 'system',
+    seasonalDecor: 'auto',
     visualNotificationsEnabled: true,
     activeAlertNotifyEnabled: true,
     alertLevelChangeNotifyEnabled: true,

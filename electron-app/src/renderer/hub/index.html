@@ -48,11 +48,13 @@
         <p id="welcome"></p>
         <section id="tiles">
             <button class="tile status-tile" data-view="status" type="button">
+                <span class="seasonal-layer" id="seasonalLayer" aria-hidden="true"></span>
                 <span class="tile-icon" id="statusIcon"></span>
                 <span class="status-text">
                     <span class="tile-caption" id="statusCaption"></span>
                     <span class="status-line" id="statusLine"></span>
                     <span class="status-hint" id="statusHint"></span>
+                    <span class="status-greeting" id="statusGreeting" hidden></span>
                 </span>
             </button>
             <button class="tile" data-view="liveMap" type="button">

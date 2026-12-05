@@ -404,3 +404,73 @@ body {
 #updateToast[hidden] {
     display: none;
 }
+
+.seasonal-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+}
+
+.seasonal-layer svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.status-tile::before,
+.status-tile > .tile-icon,
+.status-tile > .status-text {
+    z-index: 1;
+}
+
+.status-tile > .tile-icon,
+.status-tile > .status-text {
+    position: relative;
+}
+
+.status-greeting {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.status-greeting[hidden] {
+    display: none;
+}
+
+.seasonal-layer .swing { animation: sd-swing 4.6s ease-in-out infinite alternate; }
+.seasonal-layer .sway { animation: sd-sway 5.5s ease-in-out infinite alternate; }
+.seasonal-layer .sway-s { animation: sd-sway-soft 7s ease-in-out infinite alternate; }
+.seasonal-layer .nod { animation: sd-nod 4.2s ease-in-out infinite alternate; }
+.seasonal-layer .twinkle { animation: sd-twinkle 2.2s ease-in-out infinite; }
+.seasonal-layer .pulse { animation: sd-pulse 2.6s ease-in-out infinite alternate; }
+.seasonal-layer .flicker { animation: sd-flicker 1.3s ease-in-out infinite alternate; }
+.seasonal-layer .fade { animation: sd-fade 6.4s ease-in-out infinite; }
+.seasonal-layer .dip { animation: sd-dip 5s ease-in-out infinite; }
+.seasonal-layer .fly { animation: sd-fly 11s ease-in-out infinite; }
+.seasonal-layer .flap { animation: sd-flap 0.32s ease-in-out infinite alternate; }
+.seasonal-layer .shimmer { animation: sd-shimmer 7s linear infinite; }
+.seasonal-layer .sd-fall { animation-timing-function: linear; animation-iteration-count: infinite; }
+.seasonal-layer .sd-fall-down { animation-name: sd-fall-down; }
+.seasonal-layer .sd-fall-up { animation-name: sd-fall-up; }
+
+@keyframes sd-swing { from { transform: rotate(-3.5deg); } to { transform: rotate(3.5deg); } }
+@keyframes sd-sway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+@keyframes sd-sway-soft { from { transform: rotate(-1.4deg); } to { transform: rotate(1.4deg); } }
+@keyframes sd-nod { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+@keyframes sd-twinkle { 0%, 100% { transform: scale(0.55); opacity: 0.5; } 50% { transform: scale(1.15); opacity: 1; } }
+@keyframes sd-pulse { from { opacity: 0.62; } to { opacity: 1; } }
+@keyframes sd-flicker { 0% { transform: scale(1, 1) skewX(0); } 35% { transform: scale(0.94, 1.06) skewX(-3deg); } 70% { transform: scale(1.03, 0.96) skewX(2deg); } 100% { transform: scale(0.97, 1.04) skewX(-1deg); } }
+@keyframes sd-fade { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+@keyframes sd-dip { 0%, 55%, 100% { transform: none; } 70% { transform: translate(3px, 7px) rotate(-2deg); } 85% { transform: translate(0, 1px); } }
+@keyframes sd-fly { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-46px, 12px); } 50% { transform: translate(-14px, -10px); } 75% { transform: translate(34px, 8px); } }
+@keyframes sd-flap { from { transform: scaleY(1); } to { transform: scaleY(0.45); } }
+@keyframes sd-shimmer { from { transform: translateX(0); } to { transform: translateX(1640px); } }
+@keyframes sd-fall-down { from { transform: translateY(0); } to { transform: translateY(180px); } }
+@keyframes sd-fall-up { from { transform: translateY(0); } to { transform: translateY(-180px); } }
+
+@media (prefers-reduced-motion: reduce) {
+    .seasonal-layer * {
+        animation: none !important;
+    }
+}
