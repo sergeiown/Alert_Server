@@ -5,6 +5,7 @@ const { logEvent } = require('./logger');
 const { getLiveMapWindow } = require('../windows/liveMapWindow');
 const { loadLocalConfig } = require('./localConfig');
 const { PROXY_URL, getClientVersion, proxyFetch, describeError } = require('./proxyConfig');
+const { processKyivFeed } = require('./launchNotifier');
 
 const POLL_MS = 5000;
 const KEEP_LAST_MS = 30 * 1000;
@@ -67,6 +68,7 @@ async function pollOnce(force = false) {
             if (lastError) logEvent('Kyiv monitoring: connection restored', 'NETWORK');
             lastError = '';
             maybeLogUpdate();
+            if (latest.source === 'primary') processKyivFeed(latest.feed);
         } catch (error) {
             const text = describeError(error);
             if (text !== lastError) logEvent(`Kyiv monitoring: ${text}`, 'NETWORK');
@@ -94,4 +96,8 @@ async function getLatestKyivTracks() {
     return latest;
 }
 
-module.exports = { startKyivTracksTracking, getLatestKyivTracks };
+function peekKyivTracks() {
+    return latest;
+}
+
+module.exports = { startKyivTracksTracking, getLatestKyivTracks, peekKyivTracks };

@@ -20,6 +20,7 @@ const visualNotificationsEnabledInput = document.getElementById('visualNotificat
 const activeAlertNotifyEnabledInput = document.getElementById('activeAlertNotifyEnabled');
 const forecastNotifyEnabledInput = document.getElementById('forecastNotifyEnabled');
 const forecastNotifyLookaheadMinutesInput = document.getElementById('forecastNotifyLookaheadMinutes');
+const launchNotifyEnabledInput = document.getElementById('launchNotifyEnabled');
 const alertLevelChangeNotifyEnabledInput = document.getElementById('alertLevelChangeNotifyEnabled');
 let notifyProfileUi = null;
 const alertSoundModeInput = document.getElementById('alertSoundMode');
@@ -47,6 +48,8 @@ function applyStrings(strings) {
     document.getElementById('alertLevelChangeNotifyHint').textContent = strings.alertLevelChangeNotifyHint;
     document.getElementById('forecastNotifyHint').textContent = strings.forecastNotifyHint;
     document.getElementById('forecastNotifyUnit').textContent = strings.forecastNotifyUnit;
+    document.getElementById('launchNotifyLabel').textContent = strings.launchNotifyLabel;
+    document.getElementById('launchNotifyHint').textContent = strings.launchNotifyHint;
     document.getElementById('alertSoundLabel').textContent = strings.alertSoundLabel;
     document.getElementById('alertSoundModeNoneOption').textContent = strings.alertSoundModeNone;
     document.getElementById('alertSoundModeSirenOption').textContent = strings.alertSoundModeSiren;
@@ -89,6 +92,7 @@ function updateNotifyDisabledState() {
     alertLevelChangeNotifyEnabledInput.disabled = !visualOn || !activeAlertNotifyEnabledInput.checked;
     forecastNotifyEnabledInput.disabled = !visualOn;
     forecastNotifyLookaheadMinutesInput.disabled = !visualOn || !forecastNotifyEnabledInput.checked;
+    launchNotifyEnabledInput.disabled = !visualOn;
     if (notifyProfileUi) {
         const alertsOff = !activeAlertNotifyEnabledInput.checked;
         const levelsOff = alertsOff || !alertLevelChangeNotifyEnabledInput.checked;
@@ -100,6 +104,7 @@ function updateNotifyDisabledState() {
             escalateRed: levelsOff,
             levelChange: levelsOff,
             forecast: !forecastNotifyEnabledInput.checked,
+            launch: !launchNotifyEnabledInput.checked,
         });
     }
 }
@@ -119,6 +124,7 @@ async function initGeneralSettings(settings, strings) {
     notifyProfileUi = setupNotifyProfile(strings, settings.notifyProfile, (profile) => window.alertServer.setSetting('notifyProfile', profile));
     forecastNotifyEnabledInput.checked = settings.forecastNotifyEnabled;
     forecastNotifyLookaheadMinutesInput.value = settings.forecastNotifyLookaheadMinutes;
+    launchNotifyEnabledInput.checked = settings.launchNotifyEnabled;
     alertSoundModeInput.value = settings.alertSoundMode;
     alertSoundCountInput.value = settings.alertSoundCount;
     alertSoundVolumeInput.value = settings.alertSoundVolume;
@@ -147,6 +153,10 @@ async function initGeneralSettings(settings, strings) {
     });
     forecastNotifyEnabledInput.addEventListener('change', () => {
         window.alertServer.setSetting('forecastNotifyEnabled', forecastNotifyEnabledInput.checked);
+        updateNotifyDisabledState();
+    });
+    launchNotifyEnabledInput.addEventListener('change', () => {
+        window.alertServer.setSetting('launchNotifyEnabled', launchNotifyEnabledInput.checked);
         updateNotifyDisabledState();
     });
     forecastNotifyLookaheadMinutesInput.addEventListener('change', () => {

@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Serhii I. Myshko
 // Licensed under the MIT License. See LICENSE for details.
 
-const ROWS = ['startRed', 'startYellow', 'escalateRed', 'digest', 'end', 'levelChange', 'forecast'];
+const ROWS = ['startRed', 'startYellow', 'escalateRed', 'digest', 'end', 'levelChange', 'forecast', 'launch'];
 const SECONDS_OPTIONS = [7, 10, 15, 20, 25, 30, 60, 120, 300, 900];
 
 function formatSeconds(strings, seconds) {

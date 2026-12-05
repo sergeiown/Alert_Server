@@ -19,6 +19,7 @@ const defaultSettings = {
     duckOtherSounds: true,
     forecastNotifyEnabled: true,
     forecastNotifyLookaheadMinutes: 120,
+    launchNotifyEnabled: false,
     updateCheckIntervalHours: 1,
     updateIntervalMigrated: false,
     minimizeToTrayOnClose: true,

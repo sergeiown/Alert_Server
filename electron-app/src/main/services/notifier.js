@@ -1065,4 +1065,4 @@ function notifyDataAvailability(state) {
     createNotification(t('dataRestoredTitle', language), t('dataRestoredBody', language), 'cancel.png', undefined, DURATION_MS.brief);
 }
 
-module.exports = { processAlerts, processKyivDistricts, getActiveCount, createNotification, notifyWithMap, notifyDataAvailability, configureThrottle, configureSound, configureToasts, isAlertActivityRecent };
+module.exports = { processAlerts, processKyivDistricts, getActiveCount, createNotification, notifyWithMap, closeToastsFor, notifyDataAvailability, configureThrottle, configureSound, configureToasts, isAlertActivityRecent };
