@@ -9,6 +9,7 @@ const { checkClientKey, checkAdminKey } = require('./auth');
 const { attachWebSockets } = require('./ws');
 const { startRecurringJob } = require('./job');
 const gateway = require('./gateway');
+const clientNotice = require('./clientNotice');
 const neptun = require('./neptun');
 const kyivTracks = require('./kyivTracks');
 const merge = require('./merge');
@@ -236,6 +237,15 @@ async function handleRequest(req, res) {
     const historyMatch = url.pathname.match(/^\/history\/(\d+)$/);
     if (historyMatch) {
         send(res, await gateway.getHistory(historyMatch[1]));
+        return;
+    }
+
+    if (url.pathname === '/client-notice') {
+        send(res, {
+            status: 200,
+            headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+            body: JSON.stringify({ notice: clientNotice.noticeFor(clientNotice.loadNotice(), req.headers['x-client-version'] || url.searchParams.get('v')) }),
+        });
         return;
     }
 
