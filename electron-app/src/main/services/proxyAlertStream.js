@@ -84,7 +84,7 @@ function startProxyStream({ label, wsPath, pollUrl, clientKey, onUpdate, onHealt
     function scheduleReconnect() {
         if (stopped) return;
         if (reconnectTimer) clearTimeout(reconnectTimer);
-        const delay = Math.min(RECONNECT_DELAY_MS * 2 ** reconnectAttempts, MAX_RECONNECT_DELAY_MS);
+        const delay = Math.min(RECONNECT_DELAY_MS * 2 ** reconnectAttempts, MAX_RECONNECT_DELAY_MS) * (0.5 + Math.random());
         reconnectAttempts += 1;
         reconnectTimer = setTimeout(connect, delay);
     }

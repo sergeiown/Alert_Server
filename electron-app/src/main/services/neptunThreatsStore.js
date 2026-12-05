@@ -50,7 +50,7 @@ function proxyEnabled() {
 }
 
 function scheduleReconnect() {
-    const delay = Math.min(RECONNECT_DELAY_MS * 2 ** reconnectAttempts, MAX_RECONNECT_DELAY_MS);
+    const delay = Math.min(RECONNECT_DELAY_MS * 2 ** reconnectAttempts, MAX_RECONNECT_DELAY_MS) * (0.5 + Math.random());
     reconnectAttempts += 1;
     reconnectTimer = setTimeout(connect, delay);
 }
