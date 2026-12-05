@@ -19,7 +19,7 @@ A Windows app that keeps an eye on air-raid alerts across Ukraine so you don't h
 
 ## What it does
 
-- **Notifications.** An alert starts or ends in your regions, its level changes, or the forecast says one is near: you get a Windows notification with a small map, an optional siren or voice, and the details one click away. Many alerts at once arrive as a single summary instead of a flood. Emergency-style notifications can even break through Do Not Disturb (Windows asks you to allow that once).
+- **Notifications.** An alert starts or ends in your regions, its level changes, or the forecast says one is near: you get a Windows notification with a small map, an optional siren or voice, and the details one click away. Many alerts at once arrive as a single summary instead of a flood. Emergency-style notifications can even break through Do Not Disturb (Windows asks you to allow that once). For Kyiv there is an optional extra: a heads-up the moment missile launches towards the city are reported.
 - **Live map.** Alerts by region and district, drones and missiles from Neptun, the front line, and a close-up of Kyiv with threat tracking of its own (more on that below). It also runs in any browser, on a phone too.
 - **Forecast.** For each of your regions: how long the current alert has lasted, how long such alerts usually last, and the odds of the next one in the coming hours. Statistics, not a crystal ball - see the [methodology](docs/forecast-methodology-en.md).
 - **Trends.** Nationwide weapon-usage numbers, today's alerts by hour of the day, and what threats showed up where.
@@ -27,7 +27,7 @@ A Windows app that keeps an eye on air-raid alerts across Ukraine so you don't h
 
 ## Using it
 
-Left-click the tray icon to open **Current status**: a tile for every region you monitor, calm ones included. The main window behind it is a menu of tiles - status, live map, forecast, trends, settings, event log and about - and the usual close cross sends it to the tray (a setting decides whether it quits instead).
+Left-click the tray icon to open **Current status**: a tile for every region you monitor, calm ones included. The main window behind it is a menu of tiles - status, live map, forecast, trends, settings, event log and about - and the usual close cross sends it to the tray (a setting decides whether it quits instead). On holidays the status tile puts on a little decoration; there is a switch for that too, no hard feelings.
 
 The **Live map** shows everything at once; the **Kyiv** button zooms into a circle of about 38 km around the capital. There every target heading for the city gets its type, its path so far and a rough idea of where it is going, districts are shaded by their alert level, and a feed keeps the notices of the last 12 hours. Click a target for its details. The feed, the legend and the other panels can each be switched off in the layers menu.
 
@@ -41,7 +41,7 @@ The **Live map** shows everything at once; the **Kyiv** button zooms into a circ
   <img src="docs/images/live-map-kyiv-en-light.png" alt="live map, Kyiv districts">
 </picture>
 
-**Settings** is a carousel of four tiles: the regions to monitor (pick them on the map or in a searchable tree - one tick on a region covers everything inside it), general options, sound (siren or voice, how many repeats, volume, quieting other apps while it plays, and a test button) and notifications, including how long each kind stays on screen and whether it is an emergency one.
+**Settings** is a carousel of four tiles: the regions to monitor (pick them on the map or in a searchable tree - one tick on a region covers everything inside it), general options, sound (siren or voice, how many repeats, volume, quieting other apps while it plays, a test button, and quiet night hours when only red-level and ballistic alerts get to make a sound) and notifications, including the optional Kyiv launch alerts, how long each kind stays on screen and whether it is an emergency one.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-carousel-en-dark.png">
@@ -70,6 +70,13 @@ A notification looks like this: the affected region on a small map, colored by t
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/cancel-en-dark.png">
   <img src="docs/images/cancel-en-light.png" alt="alert over notification">
+</picture>
+
+With launch alerts for Kyiv switched on, you also hear about missiles before they get close: how many were launched, roughly when they may reach Kyiv and where they came from, down to the aircraft when that is known. A click opens the map on Kyiv. It is built from public reports, so treat it as an early hint, not as the official alert.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/launch-en-dark.png">
+  <img src="docs/images/launch-en-light.png" alt="missile launch notification">
 </picture>
 
 The **Forecast** window, the **Event log** (every start, exit, alert, sleep and reconnect, always written in English) and **About** (with a feedback form, in case something bothers you) complete the set.
