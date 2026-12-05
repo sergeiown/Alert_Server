@@ -1,6 +1,8 @@
 // Copyright (c) 2024-2026 Serhii I. Myshko
 // Licensed under the MIT License. See LICENSE for details.
 
+import { originEnglish } from './originName.js';
+
 const KYIV_CENTER = [50.45003, 30.52414];
 const EDGE_KM = 24;
 const MISSILE_FORECAST_CAP_KM = 15;
@@ -298,7 +300,7 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         return [...new Set(list)].map((name) => (lang === 'uk' ? name : /\sрайон$/i.test(name) ? `${translit(name.replace(/\sрайон$/i, ''))} District` : translit(name))).join(', ');
     };
     const feedSentence = (n) => {
-        if (n.kind === 'warning' && n.warnType) return (n.launch ? `${d.launch(n.launchCount, n.etaKyiv, Array.isArray(n.carriers) ? n.carriers : null)} · ` : '') + (d.warn[n.warnType] || d.warn.air) + (n.origin ? ` · ${d.from}${lang === 'uk' ? n.origin : translit(n.origin)}` : '');
+        if (n.kind === 'warning' && n.warnType) return (n.launch ? `${d.launch(n.launchCount, n.etaKyiv, Array.isArray(n.carriers) ? n.carriers : null)} · ` : '') + (d.warn[n.warnType] || d.warn.air) + (n.origin ? ` · ${d.from}${lang === 'uk' ? n.origin : originEnglish(n.origin, translit)}` : '');
         if (!n.category || !n.place) return '';
         const name = (d.cat[n.category] || n.category) + (n.count > 1 ? ` ×${n.count}` : '');
         let motion = '';
