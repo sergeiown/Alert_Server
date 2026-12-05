@@ -188,7 +188,30 @@ function requestClose() {
     app.quit();
 }
 
+const VIEWS_WITH_SCRIPTED_COLORS = new Set(['liveMap', 'trends']);
+let appliedDark = null;
+
+function applyThemeChange() {
+    const dark = nativeTheme.shouldUseDarkColors;
+    if (dark === appliedDark) return;
+    appliedDark = dark;
+    if (!hubWindow || hubWindow.isDestroyed()) return;
+
+    const color = backgroundColor();
+    hubWindow.setBackgroundColor(color);
+    [...views.entries()].forEach(([name, view]) => {
+        if (VIEWS_WITH_SCRIPTED_COLORS.has(name) && name !== currentView) {
+            destroyView(name);
+            return;
+        }
+        view.setBackgroundColor(color);
+        if (VIEWS_WITH_SCRIPTED_COLORS.has(name)) view.webContents.reload();
+    });
+}
+
 function createHubWindow() {
+    if (appliedDark === null) nativeTheme.on('updated', applyThemeChange);
+    appliedDark = nativeTheme.shouldUseDarkColors;
     hubWindow = new BrowserWindow({
         width: rememberedBounds ? rememberedBounds.width : 1360,
         height: rememberedBounds ? rememberedBounds.height : 880,

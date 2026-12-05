@@ -5,7 +5,6 @@ const { ipcMain, app, nativeTheme } = require('electron');
 const settingsStore = require('../services/settingsStore');
 const { getDictionary } = require('../../i18n/i18n');
 const { logEvent } = require('../services/logger');
-const { getLiveMapWindow } = require('../windows/liveMapWindow');
 const { soundFor, playFor, stopFor, isPlayingFor } = require('../services/audioPlayer');
 
 function registerSettingsIpc() {
@@ -25,9 +24,6 @@ function registerSettingsIpc() {
 
         if (key === 'theme') {
             nativeTheme.themeSource = value;
-
-            const liveMapWindow = getLiveMapWindow();
-            if (liveMapWindow) liveMapWindow.webContents.reload();
         }
 
         return settingsStore.getSettings();

@@ -10,6 +10,7 @@ const WINDOW_WIDTH = 460;
 const FALLBACK_SHOW_MS = 1500;
 
 const dialogs = new Map();
+let themeListening = false;
 
 function backgroundColor() {
     return nativeTheme.shouldUseDarkColors ? '#101720' : '#d5e1ee';
@@ -56,7 +57,18 @@ ipcMain.on('messageWindow:fit', (event, height) => {
     reveal(entry);
 });
 
+function followTheme() {
+    if (themeListening) return;
+    themeListening = true;
+    nativeTheme.on('updated', () => {
+        dialogs.forEach(({ window }) => {
+            if (!window.isDestroyed()) window.setBackgroundColor(backgroundColor());
+        });
+    });
+}
+
 function showMessage({ title, message, detail, buttons, cancelId }) {
+    followTheme();
     const info = {
         title: title || '',
         message: message || '',

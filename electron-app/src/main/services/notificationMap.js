@@ -4,8 +4,9 @@
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
-const { BrowserWindow, nativeTheme } = require('electron');
+const { BrowserWindow } = require('electron');
 const { getResourcePath, getUserDataFile } = require('./appPaths');
+const systemTheme = require('./systemTheme');
 
 const REGION_TO_ISO = {
     4: ['UA-05'],
@@ -237,7 +238,7 @@ function buildHtml(selection, color) {
     ].join('');
     const raionMarkup = selection.raionPaths.map((d, index) => `<path id="selected-raion-${index}" d="${d}"/>`).join('');
     const markup = raionMarkup ? svgText.replace(/<\/svg>\s*$/, `${raionMarkup}</svg>`) : svgText;
-    const isDark = nativeTheme.shouldUseDarkColors;
+    const isDark = systemTheme.systemUsesDarkColors();
     const regionFill = isDark ? 'rgba(255,255,255,0.17)' : 'rgba(0,0,0,0.13)';
     const regionStroke = isDark ? 'rgba(0,0,0,0.3)' : 'rgba(255,255,255,0.6)';
 
@@ -305,8 +306,8 @@ async function renderNow(regions, color) {
 function renderRegionMapImage(regionOrRegions, color) {
     const regions = Array.isArray(regionOrRegions) ? regionOrRegions : [regionOrRegions];
     const result = queue.then(
-        () => renderNow(regions, color),
-        () => renderNow(regions, color)
+        () => systemTheme.refresh().then(() => renderNow(regions, color)),
+        () => systemTheme.refresh().then(() => renderNow(regions, color))
     );
     queue = result.catch(() => {});
     return result;

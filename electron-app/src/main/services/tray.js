@@ -4,6 +4,7 @@
 const fs = require('fs');
 const { Tray, Menu, app, Notification, nativeImage, nativeTheme, screen } = require('electron');
 const { getResourcePath } = require('./appPaths');
+const systemTheme = require('./systemTheme');
 const { openSettingsWindow } = require('../windows/settingsWindow');
 const { openLiveMapWindow } = require('../windows/liveMapWindow');
 const { openForecastWindow } = require('../windows/forecastWindow');
@@ -65,7 +66,7 @@ function loadIcon(fileName) {
 }
 
 function currentTheme() {
-    return nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
+    return systemTheme.systemUsesDarkColors() ? 'dark' : 'light';
 }
 
 function levelKeyFor(activeCount, level) {
@@ -198,6 +199,8 @@ function createTray() {
     logEvent('Tray icon created', 'INFO');
 
     nativeTheme.on('updated', refreshIconForCurrentState);
+    systemTheme.onSystemThemeChange(refreshIconForCurrentState);
+    systemTheme.start();
     screen.on('display-metrics-changed', refreshIconForCurrentState);
 
     new Notification({
