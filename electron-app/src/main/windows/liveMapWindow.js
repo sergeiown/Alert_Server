@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Serhii I. Myshko
 // Licensed under the MIT License. See LICENSE for details.
 
-const { withView, getView, isViewShowing } = require('./hubWindow');
+const { withView, getView } = require('./hubWindow');
 
 let pendingKyivMode = false;
 let pendingFocusNames = null;
@@ -15,10 +15,9 @@ function getLiveMapWindow() {
 }
 
 function openLiveMapWindowInKyivMode() {
-    const alreadyShowing = isViewShowing('liveMap');
     const view = withView('liveMap');
 
-    if (!alreadyShowing || view.webContents.isLoading()) {
+    if (!view || view.webContents.isLoading()) {
         pendingKyivMode = true;
     } else {
         view.webContents.send('liveMap:forceKyivMode');
@@ -28,10 +27,9 @@ function openLiveMapWindowInKyivMode() {
 }
 
 function openLiveMapWindowAtRegion(names) {
-    const alreadyShowing = isViewShowing('liveMap');
     const view = withView('liveMap');
 
-    if (!alreadyShowing || view.webContents.isLoading()) {
+    if (!view || view.webContents.isLoading()) {
         pendingFocusNames = names;
     } else {
         view.webContents.send('liveMap:focusRegion', names);
