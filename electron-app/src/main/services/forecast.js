@@ -280,12 +280,6 @@ function buildActiveDurationLines(durationStats, language) {
     return lines;
 }
 
-function buildActiveDurationText(durationStats, language) {
-    return buildActiveDurationLines(durationStats, language)
-        .map((line) => line.text)
-        .join('\n');
-}
-
 function soonestTypeEntry(typeBreakdown) {
     const candidates = typeBreakdown.filter((entry) => entry.projectedNextMs !== null);
     if (!candidates.length) return null;
@@ -340,7 +334,6 @@ module.exports = {
     getRegionSoonestEtaMs,
     getRegionSoonestPrediction,
     getRegionDurationStats,
-    buildActiveDurationText,
     buildActiveDurationLines,
     prefetchForecast,
     prefetchForecasts,

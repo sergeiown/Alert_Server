@@ -84,11 +84,6 @@ function getForecast(uid) {
 
 const MAX_BATCH = 300;
 
-function getForecasts(uids) {
-    const unique = Array.from(new Set(uids.map(String))).slice(0, MAX_BATCH);
-    return Object.fromEntries(unique.map((uid) => [uid, getForecast(uid)]));
-}
-
 function getForecastsJson(uids) {
     const unique = Array.from(new Set(uids.map(String))).slice(0, MAX_BATCH).sort();
     const key = unique.join(',');
@@ -101,4 +96,4 @@ function getForecastsJson(uids) {
     return body;
 }
 
-module.exports = { getForecast, getForecasts, getForecastsJson };
+module.exports = { getForecast, getForecastsJson };

@@ -81,14 +81,4 @@ function warmUp() {
     }
 }
 
-function shutdown() {
-    clearTimeout(restoreTimer);
-    if (!child) return;
-    try {
-        child.stdin.end();
-    } catch (err) {
-        return;
-    }
-}
-
-module.exports = { begin, end, warmUp, shutdown };
+module.exports = { begin, end, warmUp };

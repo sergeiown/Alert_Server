@@ -27,7 +27,7 @@ stub('logger', { logEvent: (message) => lines.push(message) });
 stub('mergedAlertsSource', { startPolling: (key, onUpdate, onHealth) => { started.push('merged'); healthCallbacks.merged = onHealth; return { stop() {} }; } });
 stub('alertPoller', { startPolling: (key, onUpdate, onHealth) => { started.push('alerts.in.ua'); healthCallbacks.ia = onHealth; return { stop() {} }; } });
 stub('neptunAlertsSource', { startPolling: (key, onUpdate, onHealth) => { started.push('neptun'); healthCallbacks.neptun = onHealth; return { stop() {} }; } });
-stub('alertState', { setActiveAlertSource() {}, setAlertSourcesStatus() {} });
+stub('alertState', { setAlertSourcesStatus() {} });
 stub('connectionState', { setLinkDown() {} });
 stub('proxyConfig', {
     PROXY_URL: 'https://proxy.test',

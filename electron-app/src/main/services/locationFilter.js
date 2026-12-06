@@ -76,13 +76,6 @@ function getLocationLookup() {
     return merged;
 }
 
-function getHistoryFetchTarget(uid) {
-    const info = getLocationLookup().get(String(uid));
-    if (!info || !info.stateUid) return null;
-
-    return { stateUid: info.stateUid, matchUid: info.type === 'state' ? null : uid };
-}
-
 function getMapRegion(uid) {
     const lookup = getLocationLookup();
     const info = lookup.get(String(uid));
@@ -157,7 +150,6 @@ module.exports = {
     filterAlerts,
     getLocationLookup,
     discoverUnknownLocations,
-    getHistoryFetchTarget,
     getMapRegion,
     getAlertCoverageUids,
     getAncestorUids,

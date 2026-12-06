@@ -5,7 +5,7 @@ const { logEvent } = require('./logger');
 const { startPolling: startMergedPolling } = require('./mergedAlertsSource');
 const { startPolling: startAlertsInUaPolling } = require('./alertPoller');
 const { startPolling: startNeptunPolling } = require('./neptunAlertsSource');
-const { setActiveAlertSource, setAlertSourcesStatus } = require('./alertState');
+const { setAlertSourcesStatus } = require('./alertState');
 const connectionState = require('./connectionState');
 const { createOutageLog } = require('./outageLog');
 const { PROXY_URL, fetchWithTimeout } = require('./proxyConfig');
@@ -87,7 +87,6 @@ function startAlertSourceManager(clientKey, onAlertsUpdated) {
         }
 
         if (reason !== 'retrying primary source') logEvent(`Alert source active: ${source.label}${reason ? ` (${reason})` : ''}`, 'NETWORK');
-        setActiveAlertSource(source.key);
         if (source.key !== 'merged') {
             setAlertSourcesStatus({ sources: null, degraded: true });
         }

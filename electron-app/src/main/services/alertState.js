@@ -40,16 +40,6 @@ function getLatestAlertedRegions() {
     return latestAlertedRegions;
 }
 
-let activeAlertSource = null;
-
-function setActiveAlertSource(key) {
-    activeAlertSource = key;
-}
-
-function getActiveAlertSource() {
-    return activeAlertSource;
-}
-
 let alertSourcesStatus = { sources: null, degraded: false };
 
 function setAlertSourcesStatus(status) {
@@ -69,8 +59,6 @@ module.exports = {
     getLatestAlertedRegions,
     markDataLoaded,
     isDataLoaded,
-    setActiveAlertSource,
-    getActiveAlertSource,
     setAlertSourcesStatus,
     getAlertSourcesStatus,
 };

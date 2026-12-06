@@ -313,10 +313,6 @@ function toggleStatus() {
     showHub('status');
 }
 
-function isViewShowing(name) {
-    return Boolean(hubWindow && !hubWindow.isDestroyed() && hubWindow.isVisible() && !hubWindow.isMinimized() && currentView === name);
-}
-
 function getView(name) {
     return views.get(name) || null;
 }
@@ -345,7 +341,6 @@ module.exports = {
     goBack,
     requestClose,
     getView,
-    isViewShowing,
     withView,
     currentState,
     minimizeHub,
