@@ -746,7 +746,8 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         renderFeed(badges);
         renderInfoCard();
         publishLegend();
-        onCountChange(published().filter((t) => !isStrategic(t)).length, state.data && Number.isFinite(state.data.peakToday) ? state.data.peakToday : null);
+        const visible = (t) => !isStrategic(t) && (drawable(t) || (isAdvisory(t) && (t.sourceCount ?? 1) >= 2));
+        onCountChange(published().filter(visible).length, state.data && Number.isFinite(state.data.peakToday) ? state.data.peakToday : null);
     };
 
     const tick = () => {

@@ -47,10 +47,21 @@ function kyivDayStartMs(now) {
     return now - ((Number(parts.hour) * 60 + Number(parts.minute)) * 60 + Number(parts.second)) * 1000 - (now % 1000);
 }
 
+const isAdvisory = (t) => Boolean(t.advisory) || Boolean(t.areaOnly) || t.positionQuality === 'area' || t.positionQuality === 'none';
+const isNoPlace = (t) => Boolean(t.softAnchor || t.noPlace);
+const isStrategic = (t) => Boolean(t.category && t.category.key === 'strategic_bomber');
+
+function visibleOnMap(t) {
+    if (!t || isStrategic(t)) return false;
+    const drawn = isNoPlace(t) ? t.lifecycle === 'confirmed' && !t.doubt : (t.lifecycle === 'confirmed' || Boolean(t.confirmedAt)) && !isAdvisory(t);
+    return drawn || (isAdvisory(t) && (t.sourceCount ?? 1) >= 2);
+}
+
 function peakFromHistory(records, fromMs, toMs) {
     const edges = [];
     for (const record of records) {
         if (!record || record.kind !== 'published') continue;
+        if (record.track && !visibleOnMap(record.track)) continue;
         const start = Date.parse(record.firstFix || (record.track && record.track.confirmedAt));
         const end = Date.parse(record.closedAt);
         if (!Number.isFinite(start) || !Number.isFinite(end) || end <= fromMs || start >= toMs) continue;
@@ -162,7 +173,7 @@ async function pollTracks() {
     try {
         const data = await getJson('/tracks');
         state.tracks = data;
-        notePeak(Array.isArray(data.published) ? data.published.length : 0, Date.now());
+        notePeak(Array.isArray(data.published) ? data.published.filter(visibleOnMap).length : 0, Date.now());
         state.sourceStale = Boolean(data.stale);
         state.health = data.health || null;
         state.fetchedAt = Date.now();
