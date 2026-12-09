@@ -312,6 +312,66 @@
         if (event.target === dialog) dialog.close();
     });
 
+    const HAPTIC_TARGETS = [
+        '#webChrome button',
+        '#webChrome a',
+        '#threatClose',
+        '#aboutClose',
+        '#updateBanner button',
+        '.leaflet-control a',
+        '.leaflet-control-layers label',
+        '.hint-head',
+        '.kt-close',
+        '.kt-threat[data-warn]',
+        '[data-feed-toggle]',
+        '[data-ref]',
+    ].join(',');
+    const appleTouch = /iP(?:hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    function addHapticSwitch(control) {
+        if (control.querySelector(':scope > .haptic-switch')) return;
+        if (getComputedStyle(control).position === 'static') control.style.position = 'relative';
+        const toggle = document.createElement('input');
+        toggle.type = 'checkbox';
+        toggle.setAttribute('switch', '');
+        toggle.className = 'haptic-switch';
+        toggle.tabIndex = -1;
+        toggle.setAttribute('aria-hidden', 'true');
+        toggle.addEventListener('click', (event) => {
+            event.stopPropagation();
+            control.click();
+        });
+        control.appendChild(toggle);
+    }
+
+    function setUpHaptics() {
+        if (!window.matchMedia('(pointer: coarse)').matches) return;
+        if (!appleTouch) {
+            if (typeof navigator.vibrate !== 'function') return;
+            document.addEventListener(
+                'click',
+                (event) => {
+                    if (event.target instanceof Element && event.target.closest(HAPTIC_TARGETS)) navigator.vibrate(8);
+                },
+                true
+            );
+            return;
+        }
+        let queued = false;
+        const scan = () => {
+            queued = false;
+            document.querySelectorAll(HAPTIC_TARGETS).forEach(addHapticSwitch);
+        };
+        scan();
+        new MutationObserver(() => {
+            if (queued) return;
+            queued = true;
+            requestAnimationFrame(scan);
+        }).observe(document.body, { childList: true, subtree: true });
+    }
+
+    setUpHaptics();
+
     const VERSION_CHECK_MS = 10 * 60 * 1000;
     let loadedVersion = null;
     let updateBanner = null;
