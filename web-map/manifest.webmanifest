@@ -5,8 +5,8 @@
     "scope": "./",
     "display": "fullscreen",
     "display_override": ["fullscreen", "standalone"],
-    "background_color": "#202020",
-    "theme_color": "#202020",
+    "background_color": "#1d2836",
+    "theme_color": "#1d2836",
     "icons": [
         { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
         { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

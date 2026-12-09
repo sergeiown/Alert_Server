@@ -89,6 +89,15 @@
         return el('a', { href, target: '_blank', rel: 'noopener noreferrer', text: label });
     }
 
+    function syncThemeColor() {
+        const color = getComputedStyle(document.body).backgroundColor;
+        if (!color) return;
+        document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.remove());
+        document.head.appendChild(el('meta', { name: 'theme-color', content: color }));
+    }
+
+    syncThemeColor();
+
     document.getElementById('webNotice').textContent = text.notice;
 
     const root = document.documentElement;
