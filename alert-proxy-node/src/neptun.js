@@ -6,6 +6,7 @@ const trends = require('./trends');
 const perfStats = require('./perfStats');
 
 const ALERTS_URL = 'https://neptun.in.ua/api/v1/alerts';
+const { sanitizeThreat } = require('./neptunSanity');
 const THREATS_URL = 'https://neptun.in.ua/api/v1/threats';
 const STREAM_URL = 'wss://neptun.in.ua/api/v1/stream';
 const ALERTS_POLL_MS = 30 * 1000;
@@ -82,7 +83,7 @@ function applySnapshot(threats) {
         log('snapshot ignored: threats is not an array');
         return 'invalid';
     }
-    const incoming = threats.filter((t) => t && t.id);
+    const incoming = threats.filter((t) => t && t.id).map(sanitizeThreat);
     if (!incoming.length && threatsById.size >= EMPTY_SNAPSHOT_GUARD_MIN) {
         const now = Date.now();
         if (now - state.emptySnapshotFirstAt > EMPTY_SNAPSHOT_STREAK_WINDOW_MS) {
@@ -109,11 +110,13 @@ function applySnapshot(threats) {
     return 'applied';
 }
 
-function applyUpsert(threat) {
-    if (!threat || !threat.id) return;
+function applyUpsert(raw) {
+    if (!raw || !raw.id) return null;
+    const threat = sanitizeThreat(raw);
     threatsById.set(threat.id, threat);
     archive.recordThreats([threat], []);
     trends.recordThreatCount(threatsById.size);
+    return threat;
 }
 
 function applyRemove(id) {
@@ -207,8 +210,8 @@ function connect() {
                 if (message.type === 'snapshot') {
                     if (applySnapshot(message.data && message.data.threats) === 'applied') broadcast(snapshotMessage());
                 } else if (message.type === 'upsert') {
-                    applyUpsert(message.data);
-                    broadcast(String(event.data));
+                    const threat = applyUpsert(message.data);
+                    broadcast(threat === message.data ? String(event.data) : JSON.stringify({ ...message, data: threat }));
                 } else if (message.type === 'remove') {
                     applyRemove(message.data && message.data.id);
                     broadcast(String(event.data));
