@@ -27,7 +27,7 @@ A Windows app that keeps an eye on air-raid alerts across Ukraine so you don't h
 
 ## Using it
 
-Left-click the tray icon to open **Current status**: a tile for every region you monitor, calm ones included. The main window behind it is a menu of tiles - status, live map, forecast, trends, settings, event log and about - and the usual close cross sends it to the tray (a setting decides whether it quits instead). On holidays the status tile puts on a little decoration; there is a switch for that too, no hard feelings.
+Left-click the tray icon to open **Current status**: a tile for every region you monitor, calm ones included. The main window behind it is a menu of tiles - status, live map, forecast, trends, settings, event log and about - and the usual close cross sends it to the tray (a setting decides whether it quits instead). The status tile also keeps an eye on the calendar: it dresses up for holidays, and on days of remembrance it goes quiet and grey instead. There is a switch for that too, no hard feelings.
 
 The **Live map** shows everything at once; the **Kyiv** button zooms into a circle of about 38 km around the capital. There every target heading for the city gets its type, its path so far and a rough idea of where it is going, districts are shaded by their alert level, and a feed keeps the notices of the last 12 hours. Click a target for its details. The feed, the legend and the other panels can each be switched off in the layers menu.
 
