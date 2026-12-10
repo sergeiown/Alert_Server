@@ -1251,6 +1251,10 @@ body {
     animation: kt-slow 2.8s ease-in-out infinite;
 }
 
+.kt-city-pulse {
+    animation: kt-slow 2.8s ease-in-out infinite;
+}
+
 @keyframes kt-slow {
     0%,
     100% {
@@ -1578,7 +1582,8 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
     .kt-threat svg,
-    .kt-slowblink svg {
+    .kt-slowblink svg,
+    .kt-city-pulse {
         animation: none;
     }
 }

@@ -2,9 +2,12 @@
 // Licensed under the MIT License. See LICENSE for details.
 
 import { originEnglish } from './originName.js';
+import { CITY_BORDERS } from './cityBorders.js';
 
 const KYIV_CENTER = [50.45003, 30.52414];
 const EDGE_KM = 24;
+const LOOSE_BEARINGS = [125, 145, 105, 165, 85, 185];
+const KYIV_OUTLINE = CITY_BORDERS['Київ'];
 const MISSILE_FORECAST_CAP_KM = 15;
 const CLUSTER_KM = 0.3;
 const VIEW_RADIUS_KM = 37.5;
@@ -145,7 +148,7 @@ const DICT = {
         st: { confirmed: 'підтверджена', doubtful: 'сумнівна', lost: 'втрачено', warnActive: 'загроза активна', warnPast: 'загроза минула' },
         src: (n) => `${n} дж.`, none: 'Нових загроз наразі немає', noPlace: 'без чіткої локалізації', head: (n) => `Стрічка: сповіщень ${n} за 12 год`, expand: 'розгорнути ▾', collapse: 'згорнути ▴',
         missileThreat: 'Загроза ракетного обстрілу', droneThreat: 'Загроза атаки дронів', reserve: 'Дані для Києва тимчасово з резервного джерела',
-        legendTitle: 'Легенда', legendEmpty: 'Цілей у Києві наразі немає', legendConfirmed: 'підтверджена ціль', legendEdge: 'летить на Київ, де саме невідомо (на краю кола)',
+        legendTitle: 'Легенда', legendEmpty: 'Цілей у Києві наразі немає', legendConfirmed: 'підтверджена ціль', legendEdge: 'летить на Київ, де саме невідомо (на краю кола)', legendLoose: 'летить на Київ, напрямок невідомий (на межі міста)',
         labels: { position: 'Позиція', type: 'Тип', count: 'Кількість', extra: 'Додатково', place: 'Місце останньої фіксації', precision: 'Точність позиції', heading: 'Курс', speed: 'Швидкість', motion: 'Відносно міста', moved: 'Пройдено', eta: 'До міста', raions: 'Райони на шляху', closest: 'Найближче до центру', origin: 'Звідки', altitude: 'Висота', sources: 'Джерел', status: 'Статус', seen: 'Зафіксовано', confirmed: 'Підтверджено', updated: 'Оновлено' },
         status: { confirmed: 'підтверджена', doubtful: 'сумнівна' },
         motionLabel: { approaching: 'наближається до міста', receding: 'віддаляється від міста', crossing: 'проходить повз місто', loitering: 'кружляє', unknown: 'курс невідомий' },
@@ -171,7 +174,7 @@ const DICT = {
         st: { confirmed: 'confirmed', doubtful: 'doubtful', lost: 'lost', warnActive: 'threat active', warnPast: 'threat past' },
         src: (n) => `${n} ${n === 1 ? 'source' : 'sources'}`, none: 'No new threats for now', noPlace: 'location not specific', head: (n) => `Feed: ${n} notices in 12 h`, expand: 'expand ▾', collapse: 'collapse ▴',
         missileThreat: 'Missile attack threat', droneThreat: 'Drone attack threat', reserve: 'Kyiv data temporarily from the backup source',
-        legendTitle: 'Legend', legendEmpty: 'No targets in Kyiv right now', legendConfirmed: 'confirmed target', legendEdge: 'heading to Kyiv, exact position unknown (at the circle edge)',
+        legendTitle: 'Legend', legendEmpty: 'No targets in Kyiv right now', legendConfirmed: 'confirmed target', legendEdge: 'heading to Kyiv, exact position unknown (at the circle edge)', legendLoose: 'heading to Kyiv, direction unknown (on the city border)',
         labels: { position: 'Position', type: 'Type', count: 'Count', extra: 'Details', place: 'Last detected place', precision: 'Position accuracy', heading: 'Heading', speed: 'Speed', motion: 'Relative to the city', moved: 'Covered', eta: 'To the city', raions: 'Districts on the way', closest: 'Closest to the centre', origin: 'From', altitude: 'Altitude', sources: 'Sources', status: 'Status', seen: 'Detected', confirmed: 'Confirmed', updated: 'Updated' },
         status: { confirmed: 'confirmed', doubtful: 'doubtful' },
         motionLabel: { approaching: 'approaching the city', receding: 'moving away from the city', crossing: 'passing by the city', loitering: 'loitering', unknown: 'heading unknown' },
@@ -391,9 +394,44 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         markers.set(t.id, { marker, track: t, fixed: true });
     };
 
+    const bearingOf = (point) => {
+        const dLon = ((point[1] - KYIV_CENTER[1]) * Math.PI) / 180;
+        const lat1 = (KYIV_CENTER[0] * Math.PI) / 180;
+        const lat2 = (point[0] * Math.PI) / 180;
+        const y = Math.sin(dLon) * Math.cos(lat2);
+        const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+        return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+    };
+    const outlinePointAt = (bearing) => {
+        let best = KYIV_OUTLINE[0];
+        let bestDiff = Infinity;
+        for (const point of KYIV_OUTLINE) {
+            const diff = Math.abs(((bearingOf(point) - bearing + 540) % 360) - 180);
+            if (diff < bestDiff) {
+                best = point;
+                bestDiff = diff;
+            }
+        }
+        return best;
+    };
+    let looseIndex = 0;
+    const drawLooseIndicator = (t) => {
+        if (looseIndex === 0) {
+            const color = lineColorOf(t);
+            L.polygon(KYIV_OUTLINE, { color, weight: 3, opacity: 0.9, fillColor: color, fillOpacity: 0.06, interactive: false, className: 'kt-city-pulse' }).addTo(layers.tracks);
+        }
+        const point = outlinePointAt(LOOSE_BEARINGS[looseIndex % LOOSE_BEARINGS.length]);
+        looseIndex += 1;
+        const marker = putMarker(t.id, point, trackIcon(t, null, 0.95, 'kt-slowblink'), sigOf(t, null, 'loose'), () => select(t.id), 500);
+        markers.set(t.id, { marker, track: t, fixed: true });
+    };
+
     const drawEdgeIndicator = (t) => {
         const side = edgeSide(t);
-        if (side === null) return;
+        if (side === null) {
+            drawLooseIndicator(t);
+            return;
+        }
         const point = destinationPoint(KYIV_CENTER, side, EDGE_KM);
         const heading = t.motion.headingDeg;
         const marker = putMarker(t.id, point, trackIcon(t, heading, 0.95, 'kt-slowblink'), sigOf(t, heading, 'edge'), () => select(t.id), 500);
@@ -726,6 +764,7 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         layers.tracks.clearLayers();
         markers = new Map();
         usedMarks = new Set();
+        looseIndex = 0;
         const drawable = (t) => (isNoPlace(t) ? t.lifecycle === 'confirmed' && !t.doubt : isConfirmed(t));
         for (const t of clusterTracks(published().filter(drawable), now)) drawTrack(t, now);
         for (const [id, rec] of [...persistMarks]) {
@@ -933,8 +972,11 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         ensureIconDefs();
         const keys = new Set(shown.filter((t) => !isNoPlace(t)).map(iconKeyOf));
         const items = LEGEND_KEYS.filter((key) => keys.has(key)).map((key) => `<div class="kt-legend-row">${iconHtml(key, 18)}<span>${esc(d.legend[key])}</span></div>`).join('');
-        const edgeKeys = LEGEND_KEYS.filter((key) => shown.some((t) => isNoPlace(t) && iconKeyOf(t) === key));
-        const note = edgeKeys.map((key) => `<div class="kt-legend-row kt-legend-note">${iconHtml(key, 18, 'opacity: 0.6')}<span>${esc(d.legend[key])} · ${esc(d.legendEdge)}</span></div>`).join('');
+        const noteRows = (pick, text) =>
+            LEGEND_KEYS.filter((key) => shown.some((t) => isNoPlace(t) && pick(t) && iconKeyOf(t) === key))
+                .map((key) => `<div class="kt-legend-row kt-legend-note">${iconHtml(key, 18, 'opacity: 0.6')}<span>${esc(d.legend[key])} · ${esc(text)}</span></div>`)
+                .join('');
+        const note = noteRows((t) => edgeSide(t) !== null, d.legendEdge) + noteRows((t) => edgeSide(t) === null, d.legendLoose);
         return `<div class="legend-title">${esc(d.legendTitle)}</div>${items}${note}`;
     };
     const publishLegend = () => {
