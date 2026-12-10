@@ -12,6 +12,8 @@ const MIN_COVERAGE_MS = 6 * HOUR_MS;
 const IDLE_PERCENT = 20;
 const THIN_MARGIN_PERCENT = 25;
 const DEFAULT_BANDWIDTH_MBPS = 1000;
+const EGRESS_LIMIT_BYTES = 10e12;
+const EGRESS_RETENTION_DAYS = 400;
 
 function round1(value) {
     return Math.round(value * 10) / 10;
@@ -55,6 +57,11 @@ function createResourceHistory({ db, now = Date.now, readCpu, readMemoryPercent,
     const insertStmt = db.prepare('INSERT OR REPLACE INTO resource_samples (t, cpu, mem, net) VALUES (?, ?, ?, ?)');
     const pruneStmt = db.prepare('DELETE FROM resource_samples WHERE t < ?');
     const windowStmt = db.prepare('SELECT t, cpu, mem, net FROM resource_samples WHERE t >= ? ORDER BY t');
+    db.exec('CREATE TABLE IF NOT EXISTS egress_daily (day TEXT PRIMARY KEY, tx INTEGER NOT NULL)');
+    const egressAddStmt = db.prepare('INSERT INTO egress_daily (day, tx) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET tx = tx + excluded.tx');
+    const egressPruneStmt = db.prepare('DELETE FROM egress_daily WHERE day < ?');
+    const egressMonthStmt = db.prepare('SELECT COALESCE(SUM(tx), 0) AS bytes, MIN(day) AS since FROM egress_daily WHERE day >= ?');
+    const egressFirstStmt = db.prepare('SELECT MIN(day) AS first FROM egress_daily');
 
     let lastCpu = readCpu();
     let lastNet = readNetwork ? readNetwork() : null;
@@ -73,6 +80,14 @@ function createResourceHistory({ db, now = Date.now, readCpu, readMemoryPercent,
         if (network && lastNet && seconds > 0) {
             const bits = (network.rx - lastNet.rx + (network.tx - lastNet.tx)) * 8;
             if (bits >= 0) netPercent = Math.min(100, (bits / seconds / (bandwidthMbps * 1e6)) * 100);
+        }
+        if (network && lastNet) {
+            const txDelta = network.tx >= lastNet.tx ? network.tx - lastNet.tx : network.tx;
+            if (txDelta > 0) {
+                const day = new Date(current).toISOString().slice(0, 10);
+                egressAddStmt.run(day, Math.round(txDelta));
+                egressPruneStmt.run(new Date(current - EGRESS_RETENTION_DAYS * DAY_MS).toISOString().slice(0, 10));
+            }
         }
         lastNet = network;
         lastAt = current;
@@ -121,7 +136,14 @@ function createResourceHistory({ db, now = Date.now, readCpu, readMemoryPercent,
         };
     }
 
-    return { sample, getIdleRisk };
+    function getEgress() {
+        const month = new Date(now()).toISOString().slice(0, 7);
+        const { bytes, since } = egressMonthStmt.get(`${month}-01`);
+        const { first } = egressFirstStmt.get();
+        return { month, bytes: Number(bytes), since: since && first === since ? since : null, limitBytes: EGRESS_LIMIT_BYTES };
+    }
+
+    return { sample, getIdleRisk, getEgress };
 }
 
-module.exports = { createResourceHistory, percentile, mean, parseNetDev, SAMPLE_INTERVAL_MS, IDLE_PERCENT, THIN_MARGIN_PERCENT, MIN_COVERAGE_MS };
+module.exports = { createResourceHistory, percentile, mean, parseNetDev, SAMPLE_INTERVAL_MS, IDLE_PERCENT, THIN_MARGIN_PERCENT, MIN_COVERAGE_MS, EGRESS_LIMIT_BYTES };

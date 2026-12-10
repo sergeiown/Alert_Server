@@ -117,3 +117,33 @@ check('health warns when at risk, notes a thin margin and stays quiet otherwise'
     const collecting = codes({ state: 'collecting' });
     assert.ok(!collecting.some((code) => code.includes('idle')), collecting.join(','));
 });
+
+check('egress accumulates per UTC month and survives counter resets', () => {
+    let clock = Date.UTC(2026, 11, 31, 23, 0);
+    let net = { rx: 0, tx: 1000 };
+    const history = createResourceHistory({
+        db: new DatabaseSync(':memory:'),
+        now: () => clock,
+        readCpu: () => ({ idle: clock, total: clock * 2 }),
+        readMemoryPercent: () => 10,
+        readNetwork: () => net,
+    });
+    const step = (tx) => {
+        clock += 30 * MINUTE;
+        net = { rx: 0, tx };
+        history.sample();
+    };
+    step(3000);
+    let egress = history.getEgress();
+    assert.strictEqual(egress.month, '2026-12');
+    assert.strictEqual(egress.bytes, 2000);
+    assert.strictEqual(egress.since, '2026-12-31');
+    assert.strictEqual(egress.limitBytes, 10e12);
+    step(500);
+    step(1500);
+    step(2500);
+    egress = history.getEgress();
+    assert.strictEqual(egress.month, '2027-01');
+    assert.strictEqual(egress.bytes, 2500);
+    assert.strictEqual(egress.since, null);
+});

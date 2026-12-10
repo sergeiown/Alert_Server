@@ -126,6 +126,7 @@ function getSystemMetrics() {
         nodeVersion: process.version,
         platform: `${os.platform()}/${os.arch()}`,
         idleRisk: resourceHistory.getIdleRisk(),
+        egress: resourceHistory.getEgress(),
         resources,
         resourceWarnings: resourceWarnings(resources, { loadAvg5: loadAvg[1], cpuCount: os.cpus().length }),
     };
