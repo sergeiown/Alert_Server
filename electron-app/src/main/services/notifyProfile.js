@@ -40,4 +40,22 @@ function resolve(raw, key) {
     return { emergency: entry.emergency, ms: entry.seconds * 1000 };
 }
 
-module.exports = { ROWS, SECONDS_OPTIONS, DEFAULTS, normalize, resolve };
+const ROW_NAMES = {
+    startRed: 'red alert start',
+    startYellow: 'yellow alert start',
+    escalateRed: 'escalation to red',
+    digest: 'alert summary',
+    end: 'all clear',
+    levelChange: 'level change',
+    forecast: 'forecast',
+    launch: 'launch alert',
+};
+
+function describeChanges(before, after) {
+    const previous = normalize(before);
+    const next = normalize(after);
+    return ROWS.filter((key) => previous[key].emergency !== next[key].emergency || previous[key].seconds !== next[key].seconds)
+        .map((key) => `${ROW_NAMES[key]} ${next[key].seconds} s, ${next[key].emergency ? 'emergency' : 'normal'}`);
+}
+
+module.exports = { ROWS, SECONDS_OPTIONS, DEFAULTS, normalize, resolve, describeChanges };

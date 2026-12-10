@@ -2,7 +2,7 @@
 // Licensed under the MIT License. See LICENSE for details.
 
 const assert = require('assert');
-const { ROWS, SECONDS_OPTIONS, DEFAULTS, normalize, resolve } = require('../src/main/services/notifyProfile');
+const { ROWS, SECONDS_OPTIONS, DEFAULTS, normalize, resolve, describeChanges } = require('../src/main/services/notifyProfile');
 
 let passed = 0;
 const check = (name, fn) => {
@@ -48,6 +48,13 @@ check('a partial override keeps the other rows at their defaults', () => {
 check('resolve gives milliseconds and falls back for an unknown row', () => {
     assert.strictEqual(resolve({ end: { emergency: false, seconds: 60 } }, 'end').ms, 60000);
     assert.strictEqual(resolve(undefined, 'nope').ms, 15000);
+});
+
+check('describeChanges names only the rows that changed, in words', () => {
+    const before = normalize();
+    const after = normalize({ ...before, launch: { emergency: true, seconds: 60 } });
+    assert.deepStrictEqual(describeChanges(before, after), ['launch alert 60 s, emergency']);
+    assert.deepStrictEqual(describeChanges(before, before), []);
 });
 
 console.log(`\n${passed} checks passed`);

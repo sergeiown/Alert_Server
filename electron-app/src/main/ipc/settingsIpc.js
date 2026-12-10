@@ -5,14 +5,21 @@ const { ipcMain, app, nativeTheme } = require('electron');
 const settingsStore = require('../services/settingsStore');
 const { getDictionary } = require('../../i18n/i18n');
 const { logEvent } = require('../services/logger');
+const notifyProfile = require('../services/notifyProfile');
 const { soundFor, playFor, stopFor, isPlayingFor } = require('../services/audioPlayer');
 
 function registerSettingsIpc() {
     ipcMain.handle('settings:get', () => settingsStore.getSettings());
     ipcMain.handle('i18n:getStrings', () => getDictionary(settingsStore.getSettings().language));
     ipcMain.handle('settings:set', (event, key, value) => {
+        const before = settingsStore.getSettings()[key];
         settingsStore.updateSetting(key, value);
-        logEvent(`Setting changed: ${key} = ${value && typeof value === 'object' ? JSON.stringify(value) : value}`, 'INFO');
+        if (key === 'notifyProfile') {
+            const changes = notifyProfile.describeChanges(before, value);
+            if (changes.length) logEvent(`Setting changed: notifications - ${changes.join('; ')}`, 'INFO');
+        } else {
+            logEvent(`Setting changed: ${key} = ${value && typeof value === 'object' ? JSON.stringify(value) : value}`, 'INFO');
+        }
 
         if (key === 'language') {
             setTimeout(() => {
