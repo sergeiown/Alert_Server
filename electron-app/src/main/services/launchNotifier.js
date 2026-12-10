@@ -1,7 +1,9 @@
 // Copyright (c) 2024-2026 Serhii I. Myshko
 // Licensed under the MIT License. See LICENSE for details.
 
+const fs = require('fs');
 const settingsStore = require('./settingsStore');
+const { getUserDataFile } = require('./appPaths');
 const { logEvent } = require('./logger');
 const { transliterate } = require('./transliterate');
 const { originEnglish } = require('./originName');
@@ -15,7 +17,31 @@ const FORGET_MS = 6 * 60 * 60 * 1000;
 
 const CARRIERS_EN = { 'Ту-160': 'Tu-160', 'Ту-95МС': 'Tu-95MS', 'Ту-22М3': 'Tu-22M3', 'МіГ-31К': 'MiG-31K' };
 
-const seen = new Map();
+const SEEN_FILE = 'launch_seen.json';
+
+let seen = null;
+
+function loadSeen() {
+    if (seen) return seen;
+    seen = new Map();
+    try {
+        const stored = JSON.parse(fs.readFileSync(getUserDataFile(SEEN_FILE), 'utf-8'));
+        Object.entries(stored).forEach(([id, entry]) => {
+            if (entry && Number.isFinite(entry.at)) seen.set(id, entry);
+        });
+    } catch (error) {
+        seen.clear();
+    }
+    return seen;
+}
+
+function saveSeen() {
+    try {
+        fs.writeFileSync(getUserDataFile(SEEN_FILE), JSON.stringify(Object.fromEntries(seen)), 'utf-8');
+    } catch (error) {
+        logEvent(`Launch state save failed: ${error.message}`, 'WARNING');
+    }
+}
 
 function isLaunch(item) {
     return item && item.kind === 'warning' && item.launch && item.state === 'active' && item.id;
@@ -45,26 +71,36 @@ function bodyLines(item, language, etaUpdate) {
 }
 
 function forgetOld(now) {
-    [...seen.entries()].forEach(([id, entry]) => {
-        if (now - entry.at > FORGET_MS) seen.delete(id);
+    let changed = false;
+    [...loadSeen().entries()].forEach(([id, entry]) => {
+        if (now - entry.at > FORGET_MS) {
+            seen.delete(id);
+            changed = true;
+        }
     });
+    return changed;
 }
 
 function processKyivFeed(feed) {
     const settings = settingsStore.getSettings();
     const now = serverClock.now();
-    forgetOld(now);
-    if (!Array.isArray(feed)) return;
+    let changed = forgetOld(now);
+    if (!Array.isArray(feed)) {
+        if (changed) saveSeen();
+        return;
+    }
 
     const enabled = settings.visualNotificationsEnabled && settings.launchNotifyEnabled;
     feed.filter(isLaunch).forEach((item) => {
         const at = new Date(item.at).getTime();
         const previous = seen.get(item.id);
         const entry = { at: now, eta: item.etaKyiv || (previous && previous.eta) || null, notified: Boolean(previous && previous.notified) };
+        if (!previous || previous.eta !== entry.eta) changed = true;
         seen.set(item.id, entry);
         if (!enabled || !Number.isFinite(at) || now - at > FRESH_MS) return;
         if (previous && (previous.eta || !item.etaKyiv)) return;
         entry.notified = true;
+        changed = true;
 
         const language = settings.language;
         const { emergency, ms } = notifyProfile.resolve(settings.notifyProfile, 'launch');
@@ -86,6 +122,7 @@ function processKyivFeed(feed) {
             closeKey: `launch:${item.id}`,
         }).catch((error) => logEvent(`Launch notification failed: ${error.message}`, 'ERROR'));
     });
+    if (changed) saveSeen();
 }
 
 module.exports = { processKyivFeed };
