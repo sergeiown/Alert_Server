@@ -104,6 +104,8 @@ const ICON_KEY_BY_CATEGORY = {
     cruise_missile: 'cruise', missile_other: 'cruise', hypersonic: 'hyper', ballistic: 'ballistic', aircraft: 'air', unknown: 'unk', strategic_bomber: 'tu',
 };
 const ICON_KEY_BY_TYPE = { uav: 'shahed', missile: 'cruise', ballistic: 'ballistic', recon: 'recon', fpv: 'fpv', kab: 'kab', aircraft: 'air' };
+const CARRIER_MISSILE = { 'Ту-160': 'cruise', 'Ту-95МС': 'cruise', 'Ту-22М3': 'cruise', 'МіГ-31К': 'hyper' };
+const carrierKeys = (carriers) => [...new Set((Array.isArray(carriers) ? carriers : []).map((name) => CARRIER_MISSILE[name]).filter(Boolean))];
 const LEGEND_KEYS = ['shahed', 'jet', 'decoy', 'recon', 'fpv', 'loiter', 'cruise', 'ballistic', 'hyper', 'kab', 'air', 'unk'];
 
 const TL_SIMPLE = { а: 'a', б: 'b', в: 'v', г: 'h', ґ: 'g', д: 'd', е: 'e', ж: 'zh', з: 'z', и: 'y', і: 'i', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'shch', ь: '', ъ: '', "'": '', '’': '', 'ʼ': '' };
@@ -303,7 +305,7 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         return [...new Set(list)].map((name) => (lang === 'uk' ? name : /\sрайон$/i.test(name) ? `${translit(name.replace(/\sрайон$/i, ''))} District` : translit(name))).join(', ');
     };
     const feedSentence = (n) => {
-        if (n.kind === 'warning' && n.warnType) return (n.launch ? `${d.launch(n.launchCount, n.etaKyiv, Array.isArray(n.carriers) ? n.carriers : null)} · ` : '') + (d.warn[n.warnType] || d.warn.air) + (n.origin ? ` · ${d.from}${lang === 'uk' ? n.origin : originEnglish(n.origin, translit)}` : '');
+        if (n.kind === 'warning' && n.warnType) return (n.launch ? d.launch(n.launchCount, n.etaKyiv, Array.isArray(n.carriers) ? n.carriers : null) : d.warn[n.warnType] || d.warn.air) + (n.origin ? ` · ${d.from}${lang === 'uk' ? n.origin : originEnglish(n.origin, translit)}` : '');
         if (!n.category || !n.place) return '';
         const name = (d.cat[n.category] || n.category) + (n.count > 1 ? ` ×${n.count}` : '');
         let motion = '';
@@ -616,6 +618,8 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         const iconKeysFor = (n) => {
             if (n.kind !== 'warning') return [ICON_KEY_BY_CATEGORY[n.category] || 'unk'];
             if (n.warnType === 'drone') return ['shahed'];
+            const byCarrier = n.launch ? carrierKeys(n.carriers) : [];
+            if (byCarrier.length) return byCarrier;
             if (n.weapon === 'ballistic') return ['ballistic'];
             return n.warnType === 'missile' ? ['cruise', 'ballistic', 'hyper'] : ['cruise'];
         };
