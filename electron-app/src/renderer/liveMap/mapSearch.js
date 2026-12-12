@@ -129,13 +129,27 @@ function createSearchControl({ strings, isEnglish, onSelect, loadNames }) {
             input.spellcheck = false;
             input.placeholder = strings.liveMapSearchPlaceholder;
             input.setAttribute('aria-label', strings.liveMapSearchTitle);
+            const closeButton = L.DomUtil.create('button', 'map-search-close', panel);
+            closeButton.type = 'button';
+            closeButton.textContent = '×';
+            closeButton.title = strings.liveMapSearchClose;
+            closeButton.setAttribute('aria-label', strings.liveMapSearchClose);
             const list = L.DomUtil.create('ul', 'map-search-results', panel);
             list.setAttribute('role', 'listbox');
 
             let results = [];
             let active = -1;
 
+            const onOutside = (event) => {
+                if (!container.contains(event.target)) close();
+            };
+            const onKey = (event) => {
+                if (event.key === 'Escape') close();
+            };
+
             const close = () => {
+                document.removeEventListener('pointerdown', onOutside, true);
+                document.removeEventListener('keydown', onKey);
                 panel.hidden = true;
                 input.value = '';
                 list.replaceChildren();
@@ -202,10 +216,17 @@ function createSearchControl({ strings, isEnglish, onSelect, loadNames }) {
                     }
                     panel.hidden = false;
                     container.classList.add('map-search-open');
+                    document.addEventListener('pointerdown', onOutside, true);
+                    document.addEventListener('keydown', onKey);
                     input.focus();
                 } else {
                     close();
                 }
+            });
+
+            closeButton.addEventListener('click', (event) => {
+                event.preventDefault();
+                close();
             });
 
             input.addEventListener('input', () => {
@@ -216,10 +237,6 @@ function createSearchControl({ strings, isEnglish, onSelect, loadNames }) {
             });
 
             input.addEventListener('keydown', (event) => {
-                if (event.key === 'Escape') {
-                    close();
-                    return;
-                }
                 if (!results.length) return;
                 if (event.key === 'ArrowDown') {
                     event.preventDefault();

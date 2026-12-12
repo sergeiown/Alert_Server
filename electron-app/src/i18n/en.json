@@ -75,6 +75,7 @@
     "liveMapSearchTitle": "Search by name",
     "liveMapSearchPlaceholder": "Region, district or city",
     "liveMapSearchNoResults": "Nothing found",
+    "liveMapSearchClose": "Close search",
     "liveMapKyivButtonTitle": "Zoom to Kyiv",
     "liveMapUkraineButtonTitle": "Show all of Ukraine",
     "liveMapScreenshotButtonTitle": "Copy map screenshot to clipboard",
