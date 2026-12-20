@@ -42,6 +42,15 @@ check('an expired notice is hidden', () => {
     assert.strictEqual(noticeFor(loadNotice(file), '6.2.1'), null);
 });
 
+check('a scheduled notice stays hidden until its start time', () => {
+    write({ id: 'n3', title: 'Заголовок', body: 'Текст', from: '2026-12-31T22:00:00Z', until: '2027-01-03T22:00:00Z' });
+    assert.strictEqual(noticeFor(loadNotice(file), '6.2.3', Date.parse('2026-12-31T21:59:00Z')), null);
+    const shown = noticeFor(loadNotice(file), '6.2.3', Date.parse('2026-12-31T22:01:00Z'));
+    assert.strictEqual(shown.id, 'n3');
+    assert.strictEqual(shown.from, undefined);
+    assert.strictEqual(noticeFor(loadNotice(file), '6.2.3', Date.parse('2027-01-03T22:01:00Z')), null);
+});
+
 check('broken or unsafe input is ignored', () => {
     write('{ not json');
     assert.strictEqual(loadNotice(file), null);

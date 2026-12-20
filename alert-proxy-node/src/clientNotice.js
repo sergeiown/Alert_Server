@@ -48,6 +48,7 @@ function validate(raw) {
         linkLabel: link ? localized(raw.linkLabel, 40) : null,
         minVersion: typeof raw.minVersion === 'string' ? raw.minVersion : null,
         maxVersion: typeof raw.maxVersion === 'string' ? raw.maxVersion : null,
+        from: raw.from && Number.isFinite(Date.parse(raw.from)) ? new Date(raw.from).toISOString() : null,
         until: raw.until && Number.isFinite(Date.parse(raw.until)) ? new Date(raw.until).toISOString() : null,
     };
 }
@@ -73,10 +74,11 @@ function loadNotice(file = FILE) {
 
 function noticeFor(notice, clientVersion, now = Date.now()) {
     if (!notice) return null;
+    if (notice.from && Date.parse(notice.from) > now) return null;
     if (notice.until && Date.parse(notice.until) <= now) return null;
     if (notice.minVersion && (!clientVersion || compareVersions(clientVersion, notice.minVersion) < 0)) return null;
     if (notice.maxVersion && clientVersion && compareVersions(clientVersion, notice.maxVersion) > 0) return null;
-    const { minVersion, maxVersion, ...visible } = notice;
+    const { minVersion, maxVersion, from, ...visible } = notice;
     return visible;
 }
 
