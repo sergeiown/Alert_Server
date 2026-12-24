@@ -8,7 +8,7 @@ const store = require('./store');
 const perfStats = require('./perfStats');
 const regions = require('./regions');
 const trends = require('./trends');
-const { loadConfig, buildDirectory, createMerger, signatureOf } = require('./mergeCore');
+const { loadConfig, buildDirectory, createMerger, canPublishFirst, signatureOf } = require('./mergeCore');
 const tree = require('../resources/locations.json');
 
 const TICK_MS = 1000;
@@ -29,6 +29,7 @@ let lastSentSignature = null;
 let lastSentAt = 0;
 let lastHeartbeatAt = 0;
 let started = false;
+let startedAt = null;
 
 const iaOnlySince = new Map();
 const lastTriggerAt = new Map();
@@ -132,8 +133,11 @@ let kyivPeakSignature = null;
 function compute(now) {
     const result = merger.update(now, { ia: readSafely('ia', readIa), ua: readSafely('ua', readUa), np: readSafely('np', readNp), webhook: gateway.getUkraineAlarmWebhookHealth().state });
     current = { result, signature: signatureOf(result), at: now };
-    if (result.ready) everReady = true;
-    if (result.ready && current.signature !== kyivPeakSignature) {
+    if (!everReady && startedAt !== null && canPublishFirst(result, now - startedAt, cfg)) {
+        everReady = true;
+        console.log(`[merge] first state published ${now - startedAt} ms after start, alerts: ${result.alerts.length}, degraded: ${result.degraded}`);
+    }
+    if (everReady && result.ready && current.signature !== kyivPeakSignature) {
         kyivPeakSignature = current.signature;
         trends.recordKyivAlertCount(regions.kyivZoneAlertCount(regions.computeAlertedRegions(result.alerts)));
     }
@@ -173,6 +177,7 @@ function tick() {
 function start() {
     if (started) return;
     started = true;
+    startedAt = Date.now();
     try {
         trends.backfillKyivAlertPeak();
     } catch (err) {

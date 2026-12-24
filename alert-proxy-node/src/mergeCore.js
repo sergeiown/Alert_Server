@@ -11,6 +11,7 @@ const DEFAULTS = {
     clearConfirmMs: 15 * 1000,
     stuckMs: 15 * 60 * 1000,
     uaStaleAlertMs: 24 * 60 * 60 * 1000,
+    startupWaitMs: 15 * 1000,
 };
 
 const ENV_NAMES = {
@@ -21,6 +22,7 @@ const ENV_NAMES = {
     clearConfirmMs: 'MERGE_CLEAR_CONFIRM_MS',
     stuckMs: 'MERGE_STUCK_MS',
     uaStaleAlertMs: 'MERGE_UA_STALE_ALERT_MS',
+    startupWaitMs: 'MERGE_STARTUP_WAIT_MS',
 };
 
 const DISTRICT_ALIASES = { 'Дніпропетровська область|Самарівський район': '43' };
@@ -360,6 +362,11 @@ function createMerger({ cfg = loadConfig(), directory, log = () => {} }) {
     return { update };
 }
 
+function canPublishFirst(result, sinceStartMs, cfg) {
+    if (!result.ready) return false;
+    return !result.degraded || sinceStartMs >= cfg.startupWaitMs;
+}
+
 function signatureOf(result) {
     return JSON.stringify({
         alerts: result.alerts,
@@ -369,4 +376,4 @@ function signatureOf(result) {
     });
 }
 
-module.exports = { loadConfig, buildDirectory, createMerger, signatureOf, DEFAULTS };
+module.exports = { loadConfig, buildDirectory, createMerger, canPublishFirst, signatureOf, DEFAULTS };

@@ -3,7 +3,7 @@
 
 const assert = require('assert');
 const tree = require('../resources/locations.json');
-const { loadConfig, buildDirectory, createMerger, signatureOf } = require('../src/mergeCore');
+const { loadConfig, buildDirectory, createMerger, canPublishFirst, signatureOf } = require('../src/mergeCore');
 
 const directory = buildDirectory(tree);
 const cfg = loadConfig({});
@@ -302,6 +302,27 @@ run('environment overrides apply and invalid values fall back', () => {
     const custom = loadConfig({ MERGE_CLEAR_CONFIRM_MS: '5000', MERGE_STUCK_MS: 'abc' });
     assert.strictEqual(custom.clearConfirmMs, 5000);
     assert.strictEqual(custom.stuckMs, cfg.stuckMs);
+});
+
+run('after a restart nothing is published until every source has answered', () => {
+    const merger = newMerger();
+    const np = { payload: { raions: [], oblasts: [] } };
+    const restored = merger.update(T0, sources({ now: T0, ua: { regions: [] } }));
+    assert.strictEqual(restored.ready, true);
+    assert.strictEqual(restored.alerts.length, 0);
+    assert.strictEqual(canPublishFirst(restored, 0, cfg), false);
+    const complete = merger.update(T0 + 2000, sources({ now: T0 + 2000, ia: { alerts: [iaAlert(VINNYTSIA_DISTRICT)] }, ua: { regions: [] }, np }));
+    assert.strictEqual(canPublishFirst(complete, 2000, cfg), true);
+    assert.strictEqual(complete.alerts.length, 1);
+});
+
+run('a source that is really down delays the first state only up to the limit', () => {
+    const merger = newMerger();
+    const partial = merger.update(T0, sources({ now: T0, ua: { regions: [uaRegion(VINNYTSIA_DISTRICT, [])] }, np: { payload: { raions: [], oblasts: [] } } }));
+    assert.strictEqual(canPublishFirst(partial, cfg.startupWaitMs - 1, cfg), false);
+    assert.strictEqual(canPublishFirst(partial, cfg.startupWaitMs, cfg), true);
+    const nothing = newMerger().update(T0, sources({ now: T0 }));
+    assert.strictEqual(canPublishFirst(nothing, cfg.startupWaitMs * 10, cfg), false);
 });
 
 run('malformed UkraineAlarm and Neptun payloads never break the merge', () => {
