@@ -782,8 +782,8 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
             if (present.has(id) || markers.has(id) || !lost.has(id) || (entry.track && isNoPlace(entry.track))) continue;
             spawnBoom(entry.marker.getLatLng());
         }
-        for (const w of ((state.data && state.data.warnings) || []).filter((x) => x.circle)) {
-            L.circle([w.circle.lat, w.circle.lon], { radius: w.circle.radiusKm * 1000, color: '#d97706', weight: 2, opacity: 0.8, dashArray: '8 6', fillColor: '#d97706', fillOpacity: 0.1, interactive: false }).addTo(layers.tracks);
+        if (((state.data && state.data.warnings) || []).some((x) => x.circle)) {
+            L.polygon(KYIV_OUTLINE, { color: '#d97706', weight: 2.5, opacity: 0.9, dashArray: '8 6', fill: false, interactive: false }).addTo(layers.tracks);
         }
         const badges = renderBanners();
         renderFeed(badges);
