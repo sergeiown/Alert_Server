@@ -95,6 +95,7 @@ function getKyivRaionThreats(name) {
 
 const ready = refresh();
 setInterval(refresh, REFRESH_MS);
+if (window.alertServerLiveMap.onRegionsUpdated) window.alertServerLiveMap.onRegionsUpdated(refresh);
 
 export {
     refresh,

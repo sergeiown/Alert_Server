@@ -1,9 +1,10 @@
 // Copyright (c) 2024-2026 Serhii I. Myshko
 // Licensed under the MIT License. See LICENSE for details.
 
-const fs = require('fs');
 const { getUserDataFile } = require('./appPaths');
 const notifyProfile = require('./notifyProfile');
+const { readJson, writeJson } = require('./safeJson');
+const { logEvent } = require('./logger');
 
 const defaultSettings = {
     language: 'English',
@@ -35,7 +36,11 @@ let isFirstRun = false;
 function load() {
     const filePath = getUserDataFile('settings.json');
 
-    if (!fs.existsSync(filePath)) {
+    const { state, data: parsed } = readJson(filePath, (data) => Boolean(data) && typeof data === 'object' && !Array.isArray(data));
+    if (state === 'restored') logEvent('Settings file was damaged - restored from its backup copy', 'WARNING');
+    if (state === 'broken') logEvent('Settings file is damaged and has no usable copy - defaults are used', 'ERROR');
+
+    if (state === 'missing') {
         isFirstRun = true;
         settings = { ...defaultSettings, updateIntervalMigrated: true };
         save();
@@ -43,7 +48,7 @@ function load() {
     }
 
     try {
-        const parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+        if (!parsed) throw new Error('settings are not readable');
         settings = { ...defaultSettings, ...parsed };
         settings.alertSoundCount = Math.max(1, Math.min(2, Number(settings.alertSoundCount) || 1));
         settings.alertSoundVolume = Math.max(10, Math.min(100, Number(settings.alertSoundVolume) || 100));
@@ -70,6 +75,7 @@ function load() {
         delete settings.showLiveMapOnAlert;
         delete settings.emergencyNotifyMode;
         settings.notifyProfile = notifyProfile.normalize(settings.notifyProfile);
+        if (state === 'restored') save();
     } catch (err) {
         settings = { ...defaultSettings, updateIntervalMigrated: true };
         save();
@@ -79,7 +85,7 @@ function load() {
 }
 
 function save() {
-    fs.writeFileSync(getUserDataFile('settings.json'), JSON.stringify(settings, null, 2), 'utf-8');
+    writeJson(getUserDataFile('settings.json'), settings);
 }
 
 function getSettings() {

@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('alertServerLiveMap', {
     getActiveAlertCount: () => ipcRenderer.invoke('liveMap:getActiveAlertCount'),
     getDailyPeaks: () => ipcRenderer.invoke('liveMap:getDailyPeaks'),
     getAlertedRegions: () => ipcRenderer.invoke('liveMap:getAlertedRegions'),
+    onRegionsUpdated: (callback) => ipcRenderer.on('liveMap:regionsUpdated', () => callback()),
     getOccupiedTerritory: () => ipcRenderer.invoke('liveMap:getOccupiedTerritory'),
     getThreats: () => ipcRenderer.invoke('liveMap:getThreats'),
     onThreatsUpdated: (callback) => ipcRenderer.on('liveMap:threatsUpdated', (event, threats) => callback(threats)),

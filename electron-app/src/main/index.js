@@ -39,6 +39,8 @@ const { startServerNotices } = require('./services/serverNotice');
 const { installHandlers } = require('./services/crashRestart');
 const { startConnectivityMonitor } = require('./services/connectivityMonitor');
 const { delayedCheckForUpdates } = require('./services/updater');
+const { guardNavigation } = require('./services/externalLinks');
+const { getLiveMapWindow } = require('./windows/liveMapWindow');
 const { showHub, openSettingsAt } = require('./windows/hubWindow');
 
 const LEGACY_APP_DIR = 'd:\\Projects\\Current_Alert';
@@ -59,7 +61,27 @@ app.on('second-instance', () => {
 
 app.setAppUserModelId('com.sergeiown.alertserver');
 
+guardNavigation();
+app.on('before-quit', () => regionsStore.flush());
+
 let onNetworkRestored = () => {};
+let lastRegionsSignature = '';
+
+function pushRegionsToMap(regions, totalCount) {
+    const signature = JSON.stringify([regions, totalCount]);
+    if (signature === lastRegionsSignature) return;
+    lastRegionsSignature = signature;
+    const win = getLiveMapWindow();
+    if (win && win.webContents && !win.webContents.isDestroyed()) win.webContents.send('liveMap:regionsUpdated');
+}
+
+function warnAboutLostRegions() {
+    if (!regionsStore.wasLost()) return;
+    const { language } = settingsStore.getSettings();
+    const notice = new Notification({ title: t('regionsLostTitle', language), body: t('regionsLostBody', language) });
+    notice.on('click', () => openSettingsAt('regions'));
+    notice.show();
+}
 
 app.whenReady().then(() => {
     installHandlers();
@@ -94,6 +116,7 @@ app.whenReady().then(() => {
     registerDialogIpc();
 
     createTray();
+    warnAboutLostRegions();
     const openSettingsArg = process.argv.find((arg) => arg.startsWith('--open-settings'));
     if (openSettingsArg) openSettingsAt(openSettingsArg.split('=')[1] || null);
     else if (settingsStore.getSettings().showHubOnStartup) showHub('home');
@@ -137,8 +160,10 @@ app.whenReady().then(() => {
         setLatestMatchedAlerts(matched);
         setLatestTotalAlertCount(Number.isFinite(alertData.officialCount) ? alertData.officialCount : alertData.alerts.length);
         const kyivRaions = computeKyivRaionStatuses(alertData.alerts);
-        setLatestAlertedRegions({ ...computeAlertedRegions(alertData.alerts), kyivRaions });
+        const alertedRegions = { ...computeAlertedRegions(alertData.alerts), kyivRaions };
+        setLatestAlertedRegions(alertedRegions);
         markDataLoaded();
+        pushRegionsToMap(alertedRegions, alertData.alerts.length);
         processAlerts(matched, alertData.alerts);
         processKyivDistricts(kyivRaions);
         updateTrayState(getActiveCount(), alertData.alerts.length, worstLevelAmong(matched));

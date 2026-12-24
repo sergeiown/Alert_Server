@@ -3,6 +3,7 @@
 
 import { tileSvg } from './tileIcons.js';
 import { seasonalScene } from './seasonal/index.js';
+import { isUnknown, overviewText } from '../shared/overviewText.js';
 
 const hub = window.alertServerHub;
 
@@ -26,7 +27,8 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let strings = null;
 let currentView = 'home';
 let seasonalDecor = 'auto';
-let lastAlerting = false;
+let decorHidden = true;
+let statusView = 'status';
 let shownSceneKey = null;
 
 const TILE_CAPTION_KEYS = {
@@ -44,7 +46,7 @@ function renderTiles() {
         const name = tile.dataset.view;
         tile.querySelector('.tile-icon').innerHTML = tileSvg(name);
         tile.querySelector('.tile-caption').textContent = strings[TILE_CAPTION_KEYS[name]];
-        tile.addEventListener('click', () => hub.navigate(name));
+        tile.addEventListener('click', () => hub.navigate(name === 'status' ? statusView : name));
     });
 }
 
@@ -80,7 +82,7 @@ function applyMotionPreference() {
 }
 
 function renderSeasonal() {
-    if (seasonalDecor === 'off' || lastAlerting) {
+    if (seasonalDecor === 'off' || decorHidden) {
         clearSeasonal();
         return;
     }
@@ -102,12 +104,21 @@ async function refreshSummary() {
     const [summary, settings] = await Promise.all([hub.getSummary(), hub.getSettings()]);
     seasonalDecor = settings.seasonalDecor;
     const alerting = summary.activeCount > 0;
-    lastAlerting = alerting;
+    const unknown = !alerting && isUnknown(summary.state);
+    decorHidden = alerting || unknown;
+    statusView = unknown && summary.state === 'noRegions' ? 'settings' : 'status';
     renderSeasonal();
     const yellowOnly = alerting && summary.level === 'yellow';
     statusTile.classList.toggle('alerting', alerting);
+    statusTile.classList.toggle('unknown', unknown);
     statusTile.classList.toggle('level-yellow', yellowOnly);
-    document.getElementById('statusIcon').innerHTML = tileSvg(!alerting ? 'status' : yellowOnly ? 'statusYellow' : 'statusAlert');
+    document.getElementById('statusIcon').innerHTML = tileSvg(unknown ? 'statusUnknown' : !alerting ? 'status' : yellowOnly ? 'statusYellow' : 'statusAlert');
+    if (unknown) {
+        const text = overviewText(strings, summary, settings.language);
+        document.getElementById('statusLine').textContent = text.title;
+        document.getElementById('statusHint').textContent = text.hint;
+        return;
+    }
     document.getElementById('statusLine').textContent = alerting
         ? strings.hubStatusActive.replace('{count}', summary.activeCount)
         : strings.hubStatusCalm;
@@ -174,6 +185,7 @@ async function main() {
     darkScheme.addEventListener('change', renderSeasonal);
     reducedMotion.addEventListener('change', applyMotionPreference);
 
+    hub.onConnectionChange(refreshSummary);
     hub.onState(applyState);
     applyState(await hub.getState());
     refreshSummary();

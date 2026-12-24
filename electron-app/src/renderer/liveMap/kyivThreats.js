@@ -148,7 +148,7 @@ const DICT = {
         warn: { missile: 'Можливий ракетний обстріл', drone: 'Можлива атака дронів', air: 'Можлива повітряна загроза' }, from: 'з ',
         launch: (count, eta, carriers) => [count ? `Пуски до ${count} ракет` : 'Пуски ракет', eta ? `підліт до Києва орієнтовно ${eta}` : '', carriers && carriers.length ? `з бортів ${carriers.join(', ')}` : ''].filter(Boolean).join(' · '),
         st: { confirmed: 'підтверджена', doubtful: 'сумнівна', lost: 'втрачено', warnActive: 'загроза активна', warnPast: 'загроза минула' },
-        src: (n) => `${n} дж.`, none: 'Нових загроз наразі немає', noPlace: 'без чіткої локалізації', head: (n) => `Стрічка: сповіщень ${n} за 12 год`, expand: 'розгорнути ▾', collapse: 'згорнути ▴',
+        src: (n) => `${n} дж.`, none: 'Нових загроз наразі немає', idle: 'Стрічка: за 12 год подій не було', noPlace: 'без чіткої локалізації', head: (n) => `Стрічка: сповіщень ${n} за 12 год`, expand: 'розгорнути ▾', collapse: 'згорнути ▴',
         missileThreat: 'Загроза ракетного обстрілу', droneThreat: 'Загроза атаки дронів', reserve: 'Дані для Києва тимчасово з резервного джерела',
         legendTitle: 'Легенда', legendEmpty: 'Цілей у Києві наразі немає', legendConfirmed: 'підтверджена ціль', legendEdge: 'летить на Київ, де саме невідомо (на краю кола)', legendLoose: 'летить на Київ, напрямок невідомий (на межі міста)',
         labels: { position: 'Позиція', type: 'Тип', count: 'Кількість', extra: 'Додатково', place: 'Місце останньої фіксації', precision: 'Точність позиції', heading: 'Курс', speed: 'Швидкість', motion: 'Відносно міста', moved: 'Пройдено', eta: 'До міста', raions: 'Райони на шляху', closest: 'Найближче до центру', origin: 'Звідки', altitude: 'Висота', sources: 'Джерел', status: 'Статус', seen: 'Зафіксовано', confirmed: 'Підтверджено', updated: 'Оновлено' },
@@ -174,7 +174,7 @@ const DICT = {
         warn: { missile: 'Possible missile attack', drone: 'Possible drone attack', air: 'Possible air threat' }, from: 'from ',
         launch: (count, eta, carriers) => [count ? `Up to ${count} missiles launched` : 'Missiles launched', eta ? `expected over Kyiv around ${eta}` : '', carriers && carriers.length ? `from ${carriers.map((name) => CARRIERS_EN[name] || translit(name)).join(', ')}` : ''].filter(Boolean).join(' · '),
         st: { confirmed: 'confirmed', doubtful: 'doubtful', lost: 'lost', warnActive: 'threat active', warnPast: 'threat past' },
-        src: (n) => `${n} ${n === 1 ? 'source' : 'sources'}`, none: 'No new threats for now', noPlace: 'location not specific', head: (n) => `Feed: ${n} notices in 12 h`, expand: 'expand ▾', collapse: 'collapse ▴',
+        src: (n) => `${n} ${n === 1 ? 'source' : 'sources'}`, none: 'No new threats for now', idle: 'Feed: nothing in the last 12 h', noPlace: 'location not specific', head: (n) => `Feed: ${n} notices in 12 h`, expand: 'expand ▾', collapse: 'collapse ▴',
         missileThreat: 'Missile attack threat', droneThreat: 'Drone attack threat', reserve: 'Kyiv data temporarily from the backup source',
         legendTitle: 'Legend', legendEmpty: 'No targets in Kyiv right now', legendConfirmed: 'confirmed target', legendEdge: 'heading to Kyiv, exact position unknown (at the circle edge)', legendLoose: 'heading to Kyiv, direction unknown (on the city border)',
         labels: { position: 'Position', type: 'Type', count: 'Count', extra: 'Details', place: 'Last detected place', precision: 'Position accuracy', heading: 'Heading', speed: 'Speed', motion: 'Relative to the city', moved: 'Covered', eta: 'To the city', raions: 'Districts on the way', closest: 'Closest to the centre', origin: 'From', altitude: 'Altitude', sources: 'Sources', status: 'Status', seen: 'Detected', confirmed: 'Confirmed', updated: 'Updated' },
@@ -635,7 +635,8 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
             return `<div class="${cls}" data-nid="${esc(n.id)}"${go ? ` data-ref="${esc(n.ref)}"` : ''}>${feedIcon(n)}<div class="kt-ot">${esc(feedSentence(n))}</div><div class="kt-oside"><span class="kt-otime">${esc(timeOf(n.at))}${sources}</span><span class="kt-st ${esc(stKey(n))}">${esc(d.st[stKey(n)] || '')}</span></div></div>`;
         };
         const body = shown.length ? shown.map(row).join('') : `<div class="kt-over kt-none"><div class="kt-ot">${esc(d.none)}</div></div>`;
-        const html = feed.length && !state.feedOff ? `<div class="kt-feedbox"><button type="button" class="kt-feedhead" data-feed-toggle aria-expanded="${open}"><span>${esc(d.head(feed.length))}</span><span>${open ? d.collapse : d.expand}</span></button><div class="kt-feedlist">${body}</div></div>` : '';
+        const idle = !feed.length && !state.feedOff && state.source === 'primary' ? `<div class="kt-feedbox"><div class="kt-feedhead kt-feedidle"><span>${esc(d.idle)}</span></div></div>` : '';
+        const html = feed.length && !state.feedOff ? `<div class="kt-feedbox"><button type="button" class="kt-feedhead" data-feed-toggle aria-expanded="${open}"><span>${esc(d.head(feed.length))}</span><span>${open ? d.collapse : d.expand}</span></button><div class="kt-feedlist">${body}</div></div>` : idle;
         feedBox.className = `kt-threats tr${isDarkTheme() ? ' dark' : ''}`;
         feedBox.hidden = !html;
         if (state.feedHtml === html) {

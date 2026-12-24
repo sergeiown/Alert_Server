@@ -318,6 +318,10 @@ body {
     background: var(--stripe-calm);
 }
 
+.status-tile.unknown::before {
+    background: #7d8794;
+}
+
 .status-tile.alerting::before {
     background: var(--stripe-red);
 }

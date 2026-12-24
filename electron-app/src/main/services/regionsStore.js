@@ -1,29 +1,31 @@
 // Copyright (c) 2024-2026 Serhii I. Myshko
 // Licensed under the MIT License. See LICENSE for details.
 
-const fs = require('fs');
 const { getUserDataFile } = require('./appPaths');
 const { normalizeSelection } = require('./selectionNormalizer');
+const { readJson, writeJson, hasJson } = require('./safeJson');
+const { logEvent } = require('./logger');
 
 const DEBOUNCE_MS = 400;
 
 let selectedUids = null;
 let writeTimer = null;
+let lost = false;
+
+const isValid = (data) => Boolean(data) && Array.isArray(data.selectedUids);
 
 function load() {
     const filePath = getUserDataFile('regions.json');
 
-    if (!fs.existsSync(filePath)) {
-        selectedUids = new Set();
-        return selectedUids;
-    }
+    const { state, data } = readJson(filePath, isValid);
+    selectedUids = new Set(data ? normalizeSelection(data.selectedUids) : []);
+    lost = state === 'broken';
 
-    try {
-        const parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
-        selectedUids = new Set(normalizeSelection(Array.isArray(parsed.selectedUids) ? parsed.selectedUids : []));
-    } catch (err) {
-        selectedUids = new Set();
+    if (state === 'restored') {
+        logEvent('Region selection file was damaged - restored from its backup copy', 'WARNING');
+        writeNow();
     }
+    if (lost) logEvent('Region selection file is damaged and has no usable copy - regions must be selected again', 'ERROR');
 
     return selectedUids;
 }
@@ -33,11 +35,16 @@ function writeNow() {
         clearTimeout(writeTimer);
         writeTimer = null;
     }
-    fs.writeFileSync(
-        getUserDataFile('regions.json'),
-        JSON.stringify({ selectedUids: Array.from(selectedUids) }, null, 2),
-        'utf-8'
-    );
+    writeJson(getUserDataFile('regions.json'), { selectedUids: Array.from(selectedUids) });
+}
+
+function flush() {
+    if (writeTimer) writeNow();
+}
+
+function wasLost() {
+    ensureLoaded();
+    return lost;
 }
 
 function scheduleWrite() {
@@ -79,7 +86,7 @@ function seedFromLegacy(uids) {
 }
 
 function isSeeded() {
-    return fs.existsSync(getUserDataFile('regions.json'));
+    return hasJson(getUserDataFile('regions.json'));
 }
 
-module.exports = { getSelectedUids, setSelectedUids, toggleUid, seedFromLegacy, isSeeded, flush: writeNow };
+module.exports = { getSelectedUids, setSelectedUids, toggleUid, seedFromLegacy, isSeeded, wasLost, flush };

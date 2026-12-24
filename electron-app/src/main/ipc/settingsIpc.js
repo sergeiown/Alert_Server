@@ -3,6 +3,7 @@
 
 const { ipcMain, app, nativeTheme } = require('electron');
 const settingsStore = require('../services/settingsStore');
+const regionsStore = require('../services/regionsStore');
 const { getDictionary } = require('../../i18n/i18n');
 const { logEvent } = require('../services/logger');
 const notifyProfile = require('../services/notifyProfile');
@@ -23,6 +24,7 @@ function registerSettingsIpc() {
 
         if (key === 'language') {
             setTimeout(() => {
+                regionsStore.flush();
                 const args = process.argv.slice(1).filter((arg) => !arg.startsWith('--open-settings'));
                 app.relaunch({ args: [...args, '--open-settings=general'] });
                 app.exit();

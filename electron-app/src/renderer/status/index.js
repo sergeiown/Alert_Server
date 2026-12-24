@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE for details.
 
 import { tileSvg } from '../hub/tileIcons.js';
+import { isUnknown, overviewText } from '../shared/overviewText.js';
 
 const REFRESH_MS = 5000;
 const VIEW_KEY = 'alertserver.statusView';
@@ -15,6 +16,7 @@ const listButton = document.getElementById('viewList');
 
 let strings = null;
 let overview = [];
+let dataState = { state: 'ok', lastDataAt: null };
 let viewMode = readViewMode();
 
 function readViewMode() {
@@ -32,10 +34,14 @@ function saveViewMode(mode) {
 }
 
 function toneOf(region) {
-    if (region.state !== 'alert') return 'calm';
+    if (region.state !== 'alert') return isUnknown(dataState.state) ? 'unknown' : 'calm';
     if (region.alertLevel === 'red') return 'red';
     if (region.alertLevel === 'yellow') return 'yellow';
     return 'active';
+}
+
+function calmLabel() {
+    return dataState.state === 'waiting' ? strings.hubStatusWaiting : isUnknown(dataState.state) ? strings.hubStatusNoData : strings.hubStatusCalm;
 }
 
 function appendLines(container, lines) {
@@ -73,12 +79,13 @@ function buildTile(region) {
     name.textContent = region.name;
     const chip = document.createElement('span');
     chip.className = 'tile-chip';
-    chip.textContent = region.state === 'alert' ? strings.forecastChipActive : strings.hubStatusCalm;
+    chip.textContent = region.state === 'alert' ? strings.forecastChipActive : calmLabel();
     head.append(name, chip);
 
     const body = document.createElement('div');
     body.className = 'tile-body';
-    appendLines(body, region.lines);
+    const unknownCalm = region.state !== 'alert' && isUnknown(dataState.state);
+    appendLines(body, unknownCalm ? [{ text: overviewText(strings, dataState, dataState.language).hint, level: null }, ...region.lines.slice(1)] : region.lines);
 
     tile.append(head, body);
     makeOpenable(tile, region);
@@ -96,7 +103,7 @@ function buildRow(region) {
     name.textContent = region.name;
     const state = document.createElement('span');
     state.className = 'row-state';
-    state.textContent = region.state === 'alert' ? strings.forecastChipActive : strings.hubStatusCalm;
+    state.textContent = region.state === 'alert' ? strings.forecastChipActive : calmLabel();
     const detail = document.createElement('span');
     detail.className = 'row-detail';
     detail.textContent =
@@ -104,7 +111,9 @@ function buildRow(region) {
             ? `${region.typeNames.join(', ').replace(/^./u, (c) => c.toUpperCase())} - ${strings.alertOngoingDuration}: ${region.ongoingText}`
             : region.nextEtaText
               ? `${strings.statusCalmNext} ${strings.forecastEtaLabel} ${region.nextEtaText}`
-              : strings.statusListCalm;
+              : isUnknown(dataState.state)
+                ? overviewText(strings, dataState, dataState.language).hint
+                : strings.statusListCalm;
 
     row.append(bar, name, state, detail);
     makeOpenable(row, region);
@@ -120,16 +129,23 @@ function syncToggle() {
 function render() {
     const alerting = overview.filter((region) => region.state === 'alert');
 
+    const unknown = alerting.length === 0 && isUnknown(dataState.state);
     const yellowOnly = alerting.length > 0 && alerting.every((region) => region.alertLevel === 'yellow');
     summary.classList.toggle('alerting', alerting.length > 0);
+    summary.classList.toggle('unknown', unknown);
     summary.classList.toggle('level-yellow', yellowOnly);
-    document.getElementById('summaryIcon').innerHTML = tileSvg(alerting.length === 0 ? 'status' : yellowOnly ? 'statusYellow' : 'statusAlert');
+    document.getElementById('summaryIcon').innerHTML = tileSvg(unknown ? 'statusUnknown' : alerting.length === 0 ? 'status' : yellowOnly ? 'statusYellow' : 'statusAlert');
     summaryTitle.textContent = alerting.length ? strings.hubStatusActive.replace('{count}', alerting.length) : strings.hubStatusCalm;
     summaryHint.textContent = !overview.length
         ? strings.statusNoRegions
         : alerting.length
           ? `${strings.activeInMonitored}: ${alerting.length}`
           : strings.trayPopupNoAlerts;
+    if (unknown) {
+        const text = overviewText(strings, dataState, dataState.language);
+        summaryTitle.textContent = text.title;
+        summaryHint.textContent = text.hint;
+    }
 
     syncToggle();
     if (!overview.length) {
@@ -144,7 +160,7 @@ function render() {
 
 async function refresh() {
     try {
-        overview = await window.alertServerStatus.getOverview();
+        [overview, dataState] = await Promise.all([window.alertServerStatus.getOverview(), window.alertServerStatus.getState()]);
     } catch (err) {
         return;
     }

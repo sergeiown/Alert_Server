@@ -7,6 +7,7 @@ const CHECK_INTERVAL_MS = 10 * 1000;
 function createAvailability({ now = Date.now, thresholdMs = NO_DATA_AFTER_MS, checkMs = CHECK_INTERVAL_MS, timers = { setInterval, clearInterval } } = {}) {
     let lastGoodAt = now();
     let state = 'ok';
+    let lastDataAt = null;
     let handler = null;
     let timer = null;
     let lastTickAt = now();
@@ -35,6 +36,7 @@ function createAvailability({ now = Date.now, thresholdMs = NO_DATA_AFTER_MS, ch
 
     function noteGoodUpdate() {
         lastGoodAt = now();
+        lastDataAt = lastGoodAt;
         if (state === 'nodata') {
             state = 'ok';
             emit();
@@ -65,6 +67,7 @@ function createAvailability({ now = Date.now, thresholdMs = NO_DATA_AFTER_MS, ch
         start,
         stop,
         getState: () => state,
+        getLastGoodAt: () => lastDataAt,
         onChange: (callback) => {
             handler = callback;
         },
@@ -81,5 +84,6 @@ module.exports = {
     start: shared.start,
     stop: shared.stop,
     getState: shared.getState,
+    getLastGoodAt: shared.getLastGoodAt,
     onChange: shared.onChange,
 };

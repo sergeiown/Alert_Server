@@ -71,6 +71,7 @@ function startStatusBar(strings, language) {
 
     refreshAlertCount();
     setInterval(refreshAlertCount, ALERT_COUNT_REFRESH_MS);
+    if (window.alertServerLiveMap.onRegionsUpdated) window.alertServerLiveMap.onRegionsUpdated(refreshAlertCount);
 
     function setThreatPeakOverride(peak) {
         threatPeakOverride = Number.isFinite(peak) ? peak : null;

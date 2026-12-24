@@ -150,6 +150,16 @@ const activeNotifications = new Set();
 let displayedKyivDistricts = null;
 let isKyivDistrictInitialSync = false;
 
+function readSavedList(filePath) {
+    try {
+        const saved = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+        return Array.isArray(saved) ? saved.filter(Boolean) : [];
+    } catch (err) {
+        logEvent(`Saved alert state is not readable: ${err.message}`, 'WARNING');
+        return [];
+    }
+}
+
 function ensureDisplayedAlertsLoaded() {
     if (displayedAlerts) return;
 
@@ -157,8 +167,7 @@ function ensureDisplayedAlertsLoaded() {
     isInitialSync = true;
     const filePath = getUserDataFile('alert_displayed.json');
     if (fs.existsSync(filePath)) {
-        const saved = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
-        saved.forEach((alert) => displayedAlerts.set(alert.id, alert));
+        readSavedList(filePath).forEach((alert) => displayedAlerts.set(alert.id, alert));
     }
 }
 
@@ -169,8 +178,7 @@ function ensureDisplayedKyivDistrictsLoaded() {
     isKyivDistrictInitialSync = true;
     const filePath = getUserDataFile('kyiv_district_displayed.json');
     if (fs.existsSync(filePath)) {
-        const saved = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
-        saved.forEach((district) => displayedKyivDistricts.set(district.name, district));
+        readSavedList(filePath).forEach((district) => displayedKyivDistricts.set(district.name, district));
     }
 }
 

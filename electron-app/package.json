@@ -1,16 +1,16 @@
 {
   "name": "alert-server",
-  "version": "6.2.3",
+  "version": "6.2.4",
   "private": true,
   "description": "Air-raid alerts for Ukraine: three merged sources, notifications, live threat map, forecast and trends",
   "author": "Serhii I. Myshko",
   "main": "src/main/index.js",
   "dependencies": {
-    "electron-updater": "^6.8.9",
+    "electron-updater": "^6.8.11",
     "leaflet": "^1.9.4"
   },
   "devDependencies": {
-    "electron": "^43.1.1",
-    "electron-builder": "^26.15.3"
+    "electron": "^43.10.1",
+    "electron-builder": "^26.18.0"
   }
 }

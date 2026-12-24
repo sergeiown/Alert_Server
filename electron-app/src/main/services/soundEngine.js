@@ -10,6 +10,10 @@ let windowPromise = null;
 let nextId = 1;
 const pending = new Map();
 
+const WINDOW_LOST = 'sound window closed';
+const NO_ANSWER = 'sound window did not answer';
+const PLAYBACK_LIMIT_MS = 60 * 1000;
+
 function ensureWindow() {
     if (windowPromise) return windowPromise;
     windowPromise = new Promise((resolve) => {
@@ -28,9 +32,16 @@ function ensureWindow() {
         });
         win.on('closed', () => {
             windowPromise = null;
-            pending.forEach((done) => done(new Error('sound window closed')));
+            const interrupted = Array.from(pending.values());
             pending.clear();
+            interrupted.forEach((done) => done(new Error(WINDOW_LOST)));
         });
+        const discard = (reason) => {
+            logEvent(`Sound window restarted: ${reason}`, 'WARNING');
+            if (!win.isDestroyed()) win.destroy();
+        };
+        win.webContents.on('render-process-gone', (event, details) => discard(details.reason));
+        win.webContents.on('did-fail-load', (event, code, description) => discard(description || code));
         win.webContents.once('did-finish-load', () => resolve(win));
         win.loadFile(path.join(__dirname, '..', '..', 'renderer', 'sound', 'index.html'));
     });
@@ -45,25 +56,47 @@ ipcMain.on('sound:ended', (event, id, error) => {
 });
 
 function play(filePath, volume, done) {
-    const id = nextId++;
+    let id = null;
     let finished = false;
+    let attemptsLeft = 2;
+    let limit = null;
+
     const finish = (err) => {
         if (finished) return;
-        finished = true;
+        clearTimeout(limit);
         pending.delete(id);
+        if (err && err.message === WINDOW_LOST && attemptsLeft > 0) {
+            start();
+            return;
+        }
+        finished = true;
         done(err);
     };
-    pending.set(id, finish);
-    ensureWindow().then((win) => {
-        if (finished || win.isDestroyed()) return;
-        win.webContents.send('sound:play', { id, url: pathToFileURL(filePath).href, volume: Math.max(0, Math.min(1, volume)) });
-    });
+
+    function start() {
+        attemptsLeft -= 1;
+        id = nextId++;
+        const attempt = id;
+        pending.set(id, finish);
+        limit = setTimeout(() => {
+            attemptsLeft = 0;
+            finish(new Error(NO_ANSWER));
+            ensureWindow().then((win) => !win.isDestroyed() && win.destroy());
+        }, PLAYBACK_LIMIT_MS);
+        ensureWindow().then((win) => {
+            if (finished || attempt !== id || win.isDestroyed()) return;
+            win.webContents.send('sound:play', { id, url: pathToFileURL(filePath).href, volume: Math.max(0, Math.min(1, volume)) });
+        });
+    }
+
+    start();
     return {
         kill() {
             if (finished) return;
             ensureWindow().then((win) => {
                 if (!win.isDestroyed()) win.webContents.send('sound:stop', id);
             });
+            attemptsLeft = 0;
             finish(null);
         },
     };

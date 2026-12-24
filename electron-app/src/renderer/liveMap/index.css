@@ -1394,6 +1394,11 @@ body {
     cursor: pointer;
 }
 
+.kt-feedidle {
+    padding-bottom: 7px;
+    cursor: default;
+}
+
 .kt-feedhead span:first-child {
     flex: 1;
     text-align: left;

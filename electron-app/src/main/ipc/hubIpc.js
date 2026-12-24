@@ -6,6 +6,7 @@ const { navigate, openFeedback, takeFeedbackRequest, goBack, requestClose, curre
 const { getActiveCount } = require('../services/notifier');
 const { getLatestTotalAlertCount, getLatestMatchedAlerts } = require('../services/alertState');
 const { worstLevelAmong } = require('../services/alertLevels');
+const { overviewState } = require('../services/overviewState');
 
 function registerHubIpc() {
     ipcMain.handle('hub:getState', () => currentState());
@@ -20,6 +21,7 @@ function registerHubIpc() {
         activeCount: getActiveCount(),
         totalCount: getLatestTotalAlertCount(),
         level: worstLevelAmong(getLatestMatchedAlerts()),
+        ...overviewState(),
     }));
 }
 

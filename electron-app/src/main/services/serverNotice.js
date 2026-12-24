@@ -2,12 +2,12 @@
 // Licensed under the MIT License. See LICENSE for details.
 
 const fs = require('fs');
-const { shell } = require('electron');
 const { getUserDataFile } = require('./appPaths');
 const { loadLocalConfig } = require('./localConfig');
 const { PROXY_URL, getClientVersion, proxyFetch } = require('./proxyConfig');
 const settingsStore = require('./settingsStore');
 const { logEvent } = require('./logger');
+const { openLink } = require('./externalLinks');
 const { t } = require('../../i18n/i18n');
 
 const FIRST_CHECK_MS = 90 * 1000;
@@ -74,7 +74,7 @@ async function show(notice) {
         buttons,
         cancelId: 'close',
     });
-    if (choice === 'link' && link) shell.openExternal(link);
+    if (choice === 'link' && link) openLink(link);
 }
 
 function schedule(ms, atStartup = false) {

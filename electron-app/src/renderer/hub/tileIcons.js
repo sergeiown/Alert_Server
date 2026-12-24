@@ -17,6 +17,12 @@ const TILES = {
         <circle cx="50" cy="50" r="42" fill="#5d9250"/>
         <path d="M50 25 L71 33 V50 C71 63 61 71 50 76 C39 71 29 63 29 50 V33 Z" ${WHITE} stroke-width="5"/>
         <polyline points="37,52 44,52 48,44 54,60 58,52 63,52" ${WHITE} stroke-width="4"/>`,
+    statusUnknown: `
+        <circle cx="50" cy="50" r="48" fill="#5b6470"/>
+        <circle cx="50" cy="50" r="42" fill="#7d8794"/>
+        <path d="M50 25 L71 33 V50 C71 63 61 71 50 76 C39 71 29 63 29 50 V33 Z" ${WHITE} stroke-width="5"/>
+        <path d="M43 45 A7.5 7.5 0 1 1 52.5 52 Q50 53.5 50 57" ${WHITE} stroke-width="4.5"/>
+        <circle cx="50" cy="64.5" r="2.8" fill="#fff"/>`,
     statusAlert: alertBadge('#8f2f22', '#b94a32', '#8f2f22'),
     statusYellow: alertBadge('#a8680d', '#d9962a', '#a8680d'),
     liveMap: `

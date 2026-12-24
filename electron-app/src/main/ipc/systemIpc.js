@@ -6,6 +6,7 @@ const { logEvent } = require('../services/logger');
 const { getResourcePath } = require('../services/appPaths');
 const { checkForUpdatesNow } = require('../services/updater');
 const { readUrgentPermission } = require('../services/windowsToastPolicy');
+const { openLink } = require('../services/externalLinks');
 
 function registerSystemIpc() {
     ipcMain.handle('system:getLoginItem', () => app.getLoginItemSettings().openAtLogin);
@@ -19,7 +20,7 @@ function registerSystemIpc() {
     });
     ipcMain.handle('system:checkForUpdates', () => checkForUpdatesNow());
     ipcMain.handle('system:getVersion', () => app.getVersion());
-    ipcMain.handle('system:openExternal', (event, url) => shell.openExternal(url));
+    ipcMain.handle('system:openExternal', (event, url) => openLink(url));
     ipcMain.handle('system:getUrgentStatus', () => readUrgentPermission());
     ipcMain.handle('system:openNotificationSettings', () => shell.openExternal('ms-settings:notifications'));
     ipcMain.handle('system:getAboutIcon', () =>
