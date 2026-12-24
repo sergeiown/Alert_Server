@@ -96,16 +96,22 @@ async function historyBackfillLoop() {
     }
 }
 
+const MAINTENANCE_STEPS = [
+    ['backup', () => backup.runBackupIfDue()],
+    ['archive', () => archive.pruneOld()],
+    ['users', () => users.prune()],
+    ['webstats', () => webstats.prune()],
+    ['logbook', () => logbook.prune()],
+];
+
 async function maintenanceLoop() {
     for (;;) {
-        try {
-            await backup.runBackupIfDue();
-            archive.pruneOld();
-            users.prune();
-            webstats.prune();
-            logbook.prune();
-        } catch (err) {
-            logError('maintenance', err);
+        for (const [label, step] of MAINTENANCE_STEPS) {
+            try {
+                await step();
+            } catch (err) {
+                logError(`maintenance-${label}`, err);
+            }
         }
         await new Promise((resolve) => setTimeout(resolve, 60 * 60 * 1000));
     }

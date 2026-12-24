@@ -303,3 +303,14 @@ run('environment overrides apply and invalid values fall back', () => {
     assert.strictEqual(custom.clearConfirmMs, 5000);
     assert.strictEqual(custom.stuckMs, cfg.stuckMs);
 });
+
+run('malformed UkraineAlarm and Neptun payloads never break the merge', () => {
+    const shapes = [{ message: 'error' }, 'text', [null], [{ regionId: '4', activeAlerts: { a: 1 } }], [{ regionId: '4', activeAlerts: [null] }]];
+    const npShapes = [{ oblasts: {} }, { oblasts: [null], raions: 'x' }, { raions: [null] }];
+    shapes.forEach((regions) => {
+        npShapes.forEach((payload) => {
+            const result = newMerger().update(T0, sources({ now: T0, ia: { alerts: [iaAlert(VINNYTSIA_DISTRICT)] }, ua: { regions }, np: { payload } }));
+            assert.strictEqual(result.alerts.length, 1);
+        });
+    });
+});

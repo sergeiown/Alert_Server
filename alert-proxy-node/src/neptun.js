@@ -278,6 +278,11 @@ async function pollSnapshot() {
     }
 }
 
+function validAlertsShape(parsed) {
+    const lists = [parsed.oblasts, parsed.raions].filter((list) => list !== undefined && list !== null);
+    return lists.length > 0 && lists.every(Array.isArray);
+}
+
 async function pollAlerts() {
     try {
         const response = await fetch(ALERTS_URL, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
@@ -287,7 +292,7 @@ async function pollAlerts() {
         }
         const body = await response.text();
         const parsed = JSON.parse(body);
-        if (!parsed || typeof parsed !== 'object' || (!Array.isArray(parsed.oblasts) && !Array.isArray(parsed.raions))) {
+        if (!parsed || typeof parsed !== 'object' || !validAlertsShape(parsed)) {
             state.alertsError = { status: 0, message: 'unexpected alerts shape' };
             return;
         }

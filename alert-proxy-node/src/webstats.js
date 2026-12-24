@@ -63,7 +63,7 @@ function recordVisitor(ip, language) {
     seenToday.add(hash);
 
     addVisitor.run(day);
-    addCountry.run(day, geoip.lookup(ip) || 'unknown');
+    geoip.whenReady().then(() => addCountry.run(day, geoip.lookup(ip) || 'unknown'));
     addLanguage.run(day, LANGUAGES.has(language) ? language : 'other');
 }
 

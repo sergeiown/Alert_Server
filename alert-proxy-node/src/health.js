@@ -8,6 +8,7 @@ try {
     privateChecks = null;
 }
 
+const MERGED_STUCK_MS = 15 * 1000;
 const RESOURCE_WARN_PERCENT = 80;
 const RESOURCE_CRIT_PERCENT = 90;
 const HEAP_WARN_PERCENT = 60;
@@ -76,6 +77,9 @@ function evaluate(status, flags) {
 
     const merged = status.merged;
     if (merged) {
+        if (merged.computedAgeMs > MERGED_STUCK_MS) {
+            add('crit', 'merged-stuck', `merged alert stream has not been recalculated for ${Math.round(merged.computedAgeMs / 1000)} s`, { seconds: Math.round(merged.computedAgeMs / 1000) });
+        }
         if (!merged.ready) {
             add('warn', 'merged-not-ready', 'merged alert stream has no official source data yet');
         } else if (merged.sources) {

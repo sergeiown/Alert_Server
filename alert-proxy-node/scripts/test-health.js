@@ -80,3 +80,11 @@ check('resource warnings become health issues without doubling the memory one', 
     status.system.resources.availableBytes = 0.1 * GB;
     assert.deepStrictEqual(codes(evaluate(status, flags)), ['memory', 'resource-oom', 'resource-swap']);
 });
+
+check('a merged stream that stopped recalculating is critical even with fresh sources', () => {
+    const status = healthyStatus();
+    status.merged = { ready: true, computedAgeMs: 900, sources: { ia: { state: 'ok' }, ua: { state: 'ok' }, np: { state: 'ok' } } };
+    assert.deepStrictEqual(codes(evaluate(status, flags)), []);
+    status.merged.computedAgeMs = 60000;
+    assert.deepStrictEqual(codes(evaluate(status, flags)), ['merged-stuck']);
+});

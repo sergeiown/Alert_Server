@@ -34,6 +34,7 @@ const { clientIpOf } = require('./clientIp');
 
 const feedbackStore = createFeedbackStore(db);
 const FEEDBACK_BODY_LIMIT = 16 * 1024;
+const WEBHOOK_BODY_LIMIT = 256 * 1024;
 
 function getClientIp(req) {
     return clientIpOf(req);
@@ -104,15 +105,6 @@ async function handleFeedbackPost(req, url, requesterIp) {
     });
     const headers = result.retryAfterSec ? { 'Retry-After': String(result.retryAfterSec) } : {};
     return jsonResult(result.status, result.ok ? { ok: true } : { error: result.error }, headers);
-}
-
-function readBody(req) {
-    return new Promise((resolve, reject) => {
-        const chunks = [];
-        req.on('data', (chunk) => chunks.push(chunk));
-        req.on('end', () => resolve(Buffer.concat(chunks).toString('utf-8')));
-        req.on('error', reject);
-    });
 }
 
 const CORS_HEADERS = {
@@ -190,7 +182,11 @@ async function handleRequest(req, res) {
             send(res, { status: 405, headers: {}, body: 'Method not allowed' });
             return;
         }
-        const rawBody = await readBody(req);
+        const rawBody = await readLimitedBody(req, WEBHOOK_BODY_LIMIT);
+        if (rawBody === null) {
+            send(res, { status: 413, headers: {}, body: 'Payload too large' });
+            return;
+        }
         const result = await gateway.handleUkraineAlarmWebhook(req.headers, rawBody);
         send(res, result);
         return;

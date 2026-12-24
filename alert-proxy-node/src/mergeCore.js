@@ -102,6 +102,8 @@ function worseLevel(current, candidate) {
     return (LEVEL_RANK[candidate] || 0) > (LEVEL_RANK[current] || 0) ? candidate : current;
 }
 
+const listOf = (value) => (Array.isArray(value) ? value : []);
+
 function createMerger({ cfg = loadConfig(), directory, log = () => {} }) {
     const shown = new Map();
     const uaOnlySince = new Map();
@@ -117,7 +119,7 @@ function createMerger({ cfg = loadConfig(), directory, log = () => {} }) {
 
     function parseIa(alerts) {
         const map = new Map();
-        (alerts || []).forEach((alert) => {
+        listOf(alerts).forEach((alert) => {
             if (!alert || alert.finished_at || alert.location_uid === undefined || alert.location_uid === null || !alert.alert_type) return;
             const uid = String(alert.location_uid);
             map.set(`${uid}:${alert.alert_type}`, { uid, type: alert.alert_type, alert });
@@ -127,14 +129,15 @@ function createMerger({ cfg = loadConfig(), directory, log = () => {} }) {
 
     function parseUa(regions, now) {
         const map = new Map();
-        (regions || []).forEach((region) => {
+        listOf(regions).forEach((region) => {
             if (!region || lib.UKRAINEALARM_IGNORED_REGION_IDS.has(String(region.regionId))) return;
-            (region.activeAlerts || []).forEach((alert) => {
+            listOf(region.activeAlerts).forEach((alert) => {
+                if (!alert) return;
                 const type = lib.UKRAINEALARM_TYPE_MAP[alert.type];
                 if (!type) return;
                 if (now - new Date(alert.lastUpdate).getTime() > cfg.uaStaleAlertMs) return;
                 const uid = String(lib.ukraineAlarmUid(region.regionId));
-                map.set(`${uid}:${type}`, { uid, type, region, alert, levels: alert.activeAlertLevels || [] });
+                map.set(`${uid}:${type}`, { uid, type, region, alert, levels: listOf(alert.activeAlertLevels).filter(Boolean) });
             });
         });
         return map;
@@ -143,16 +146,18 @@ function createMerger({ cfg = loadConfig(), directory, log = () => {} }) {
     function parseNp(payload) {
         const map = new Map();
         if (!payload) return map;
-        (payload.oblasts || []).forEach((item) => {
+        listOf(payload.oblasts).forEach((item) => {
+            if (!item) return;
             const uid = directory.stateByName.get(item.name) || directory.nameAliases.get(item.name);
             if (uid) {
                 const scope = directory.byUid.get(uid).type === 'state' ? 'state' : 'district';
-                map.set(uid, { uid, name: item.name, level: item.level || null, since: item.since, reasons: item.reasons || [], scope });
+                map.set(uid, { uid, name: item.name, level: item.level || null, since: item.since, reasons: listOf(item.reasons), scope });
             }
         });
-        (payload.raions || []).forEach((item) => {
+        listOf(payload.raions).forEach((item) => {
+            if (!item) return;
             const uid = directory.districtByKey.get(`${item.oblast}|${item.name}`);
-            if (uid) map.set(uid, { uid, name: item.name, level: item.level || null, since: item.since, reasons: item.reasons || [], scope: 'district' });
+            if (uid) map.set(uid, { uid, name: item.name, level: item.level || null, since: item.since, reasons: listOf(item.reasons), scope: 'district' });
         });
         return map;
     }

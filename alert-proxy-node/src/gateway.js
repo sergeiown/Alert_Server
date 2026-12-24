@@ -735,6 +735,7 @@ async function pollUkraineAlarmIfDue({ force = false, maxWaitMs = Infinity, minG
     if (alertsResponse.ok) {
         try {
             const alerts = await alertsResponse.json();
+            if (!Array.isArray(alerts)) throw new Error('unexpected /alerts shape');
             const sentAt = alertsResponse.sentAt || now;
             const previous = current.latestAlerts;
             const continuous = Boolean(current.lastFullFetchAt) && receivedAt - current.lastFullFetchAt <= 10 * 60 * 1000;

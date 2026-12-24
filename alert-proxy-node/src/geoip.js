@@ -4,109 +4,47 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
+const { promisify } = require('node:util');
+const { Worker } = require('node:worker_threads');
 const { DATA_DIR } = require('./config');
+const { parseIpv4, parseIpv6 } = require('./geoipParse');
+
+const gunzip = promisify(zlib.gunzip);
 
 const GEO_DIR = path.join(DATA_DIR, 'geoip');
 const GEO_FILE = path.join(GEO_DIR, 'dbip-country-lite.csv.gz');
 const MAX_AGE_MS = 32 * 24 * 60 * 60 * 1000;
 const RECHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const DOWNLOAD_TIMEOUT_MS = 60 * 1000;
 
 let v4 = { starts: new Uint32Array(0), ends: new Uint32Array(0), codes: new Uint16Array(0) };
-let v6 = { starts: [], ends: [], codes: new Uint16Array(0) };
+let v6 = { starts: new BigUint64Array(0), ends: new BigUint64Array(0), codes: new Uint16Array(0) };
 let countryNames = [];
+let loadedMtimeMs = null;
+let firstLoad = Promise.resolve();
 let status = { loaded: false, ranges: 0, updatedAt: null, error: null };
 
-function parseIpv4(text) {
-    const parts = text.split('.');
-    if (parts.length !== 4) return null;
-    let value = 0;
-    for (const part of parts) {
-        const n = Number(part);
-        if (!Number.isInteger(n) || n < 0 || n > 255) return null;
-        value = value * 256 + n;
-    }
-    return value;
-}
-
-function parseIpv6(text) {
-    let address = text.split('%')[0];
-    const lastColon = address.lastIndexOf(':');
-    if (address.slice(lastColon + 1).includes('.')) {
-        const embedded = parseIpv4(address.slice(lastColon + 1));
-        if (embedded === null) return null;
-        address = `${address.slice(0, lastColon + 1)}${(embedded >>> 16).toString(16)}:${(embedded & 0xffff).toString(16)}`;
-    }
-
-    const halves = address.split('::');
-    if (halves.length > 2) return null;
-    const head = halves[0] ? halves[0].split(':') : [];
-    const tail = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
-    const missing = 8 - head.length - tail.length;
-    if (halves.length === 1 ? head.length !== 8 : missing < 0) return null;
-
-    const groups = halves.length === 1 ? head : [...head, ...Array(missing).fill('0'), ...tail];
-    let value = 0n;
-    for (const group of groups) {
-        if (!/^[0-9a-fA-F]{1,4}$/.test(group)) return null;
-        value = (value << 16n) + BigInt(parseInt(group, 16));
-    }
-    return value;
-}
-
-function parseDatabase(csv) {
-    const codeIndex = new Map();
-    const names = [];
-    const indexOf = (code) => {
-        let index = codeIndex.get(code);
-        if (index === undefined) {
-            index = names.length;
-            names.push(code);
-            codeIndex.set(code, index);
-        }
-        return index;
-    };
-
-    const starts4 = [];
-    const ends4 = [];
-    const codes4 = [];
-    const starts6 = [];
-    const ends6 = [];
-    const codes6 = [];
-
-    csv.split('\n').forEach((line) => {
-        const cells = line.replace(/\r$/, '').replace(/"/g, '').split(',');
-        if (cells.length < 3 || !cells[2]) return;
-        const code = cells[2].trim();
-        if (cells[0].includes(':')) {
-            const start = parseIpv6(cells[0]);
-            const end = parseIpv6(cells[1]);
-            if (start === null || end === null) return;
-            starts6.push(start);
-            ends6.push(end);
-            codes6.push(indexOf(code));
-        } else {
-            const start = parseIpv4(cells[0]);
-            const end = parseIpv4(cells[1]);
-            if (start === null || end === null) return;
-            starts4.push(start);
-            ends4.push(end);
-            codes4.push(indexOf(code));
-        }
-    });
-
-    countryNames = names;
-    v4 = { starts: Uint32Array.from(starts4), ends: Uint32Array.from(ends4), codes: Uint16Array.from(codes4) };
-    v6 = { starts: starts6, ends: ends6, codes: Uint16Array.from(codes6) };
-    return starts4.length + starts6.length;
-}
-
-function search(starts, ends, value) {
+function search4(value) {
     let low = 0;
-    let high = starts.length - 1;
+    let high = v4.codes.length - 1;
     while (low <= high) {
         const mid = (low + high) >> 1;
-        if (value < starts[mid]) high = mid - 1;
-        else if (value > ends[mid]) low = mid + 1;
+        if (value < v4.starts[mid]) high = mid - 1;
+        else if (value > v4.ends[mid]) low = mid + 1;
+        else return mid;
+    }
+    return -1;
+}
+
+const bigAt = (parts, index) => (parts[index * 2] << 64n) | parts[index * 2 + 1];
+
+function search6(value) {
+    let low = 0;
+    let high = v6.codes.length - 1;
+    while (low <= high) {
+        const mid = (low + high) >> 1;
+        if (value < bigAt(v6.starts, mid)) high = mid - 1;
+        else if (value > bigAt(v6.ends, mid)) low = mid + 1;
         else return mid;
     }
     return -1;
@@ -122,13 +60,13 @@ function lookup(ip) {
     if (candidate.includes(':')) {
         const value = parseIpv6(candidate);
         if (value === null) return null;
-        const index = search(v6.starts, v6.ends, value);
+        const index = search6(value);
         return index === -1 ? null : countryNames[v6.codes[index]];
     }
 
     const value = parseIpv4(candidate);
     if (value === null) return null;
-    const index = search(v4.starts, v4.ends, value);
+    const index = search4(value);
     return index === -1 ? null : countryNames[v4.codes[index]];
 }
 
@@ -142,10 +80,10 @@ function monthUrls() {
 async function download() {
     for (const url of monthUrls()) {
         try {
-            const response = await fetch(url);
+            const response = await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
             if (!response.ok) continue;
             const buffer = Buffer.from(await response.arrayBuffer());
-            zlib.gunzipSync(buffer);
+            await gunzip(buffer);
             fs.mkdirSync(GEO_DIR, { recursive: true });
             const temp = `${GEO_FILE}.tmp`;
             fs.writeFileSync(temp, buffer, { mode: 0o600 });
@@ -159,11 +97,25 @@ async function download() {
     return false;
 }
 
-function load() {
-    const csv = zlib.gunzipSync(fs.readFileSync(GEO_FILE)).toString('utf-8');
-    const ranges = parseDatabase(csv);
-    status = { loaded: true, ranges, updatedAt: fs.statSync(GEO_FILE).mtime.toISOString(), error: null };
-    console.log(`[geoip] loaded ${ranges} ranges`);
+function parseInWorker() {
+    return new Promise((resolve, reject) => {
+        const worker = new Worker(path.join(__dirname, 'geoipWorker.js'), { workerData: { file: GEO_FILE } });
+        worker.once('message', resolve);
+        worker.once('error', reject);
+        worker.once('exit', (code) => reject(new Error(`geoip worker exited with code ${code}`)));
+    });
+}
+
+async function load() {
+    const { mtimeMs, mtime } = fs.statSync(GEO_FILE);
+    if (status.loaded && mtimeMs === loadedMtimeMs) return;
+    const data = await parseInWorker();
+    countryNames = data.names;
+    v4 = data.v4;
+    v6 = data.v6;
+    loadedMtimeMs = mtimeMs;
+    status = { loaded: true, ranges: data.ranges, updatedAt: mtime.toISOString(), error: null };
+    console.log(`[geoip] loaded ${data.ranges} ranges`);
 }
 
 async function ensure() {
@@ -178,7 +130,7 @@ async function ensure() {
     }
 
     try {
-        load();
+        await load();
     } catch (err) {
         status.error = err.message;
         console.error('[geoip] load failed', err && err.stack ? err.stack : err);
@@ -193,11 +145,13 @@ function start() {
             setTimeout(run, RECHECK_INTERVAL_MS).unref();
         }
     };
-    run();
+    firstLoad = run().catch(() => {});
 }
+
+const whenReady = () => firstLoad;
 
 function getStatusInfo() {
     return { ...status };
 }
 
-module.exports = { start, lookup, getStatusInfo };
+module.exports = { start, load, whenReady, lookup, getStatusInfo };

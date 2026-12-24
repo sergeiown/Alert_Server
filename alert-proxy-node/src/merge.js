@@ -52,7 +52,8 @@ function readUa() {
         saved = null;
     }
     if (!saved) return { regions: [], fetchedAt: null };
-    return { regions: saved.latestAlerts || [], fetchedAt: saved.lastFullFetchAt || null };
+    if (!Array.isArray(saved.latestAlerts)) return { regions: [], fetchedAt: null };
+    return { regions: saved.latestAlerts, fetchedAt: saved.lastFullFetchAt || null };
 }
 
 function readNp() {
@@ -67,6 +68,20 @@ function readNp() {
         }
     }
     return { payload: cache.npPayload, fetchedAt };
+}
+
+const failedReads = new Set();
+
+function readSafely(name, read) {
+    try {
+        const input = read();
+        if (failedReads.delete(name)) console.log(`[merge] source ${name} is readable again`);
+        return input;
+    } catch (err) {
+        if (!failedReads.has(name)) console.error(`[merge] source ${name} skipped`, err && err.stack ? err.stack : err);
+        failedReads.add(name);
+        return {};
+    }
 }
 
 function buildBody(result, now) {
@@ -115,7 +130,7 @@ function triggerSnapshots(now, result) {
 let kyivPeakSignature = null;
 
 function compute(now) {
-    const result = merger.update(now, { ia: readIa(), ua: readUa(), np: readNp(), webhook: gateway.getUkraineAlarmWebhookHealth().state });
+    const result = merger.update(now, { ia: readSafely('ia', readIa), ua: readSafely('ua', readUa), np: readSafely('np', readNp), webhook: gateway.getUkraineAlarmWebhookHealth().state });
     current = { result, signature: signatureOf(result), at: now };
     if (result.ready) everReady = true;
     if (result.ready && current.signature !== kyivPeakSignature) {
@@ -209,6 +224,7 @@ function getStatusInfo() {
     const { result } = current;
     return {
         ready: everReady,
+        computedAgeMs: Date.now() - current.at,
         sources: result.sources,
         degraded: result.degraded,
         alertCount: result.alerts.length,

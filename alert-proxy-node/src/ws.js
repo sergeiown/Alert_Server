@@ -15,11 +15,13 @@ const lib = require('./lib');
 const online = require('./online');
 const { checkClientKey } = require('./auth');
 
+const MAX_PAYLOAD_BYTES = 1024;
+
 function attachWebSockets(server) {
-    const activeWss = new WebSocketServer({ noServer: true });
-    const neptunWss = new WebSocketServer({ noServer: true });
-    const mergedWss = new WebSocketServer({ noServer: true });
-    const publicWss = new WebSocketServer({ noServer: true, maxPayload: 1024 });
+    const activeWss = new WebSocketServer({ noServer: true, maxPayload: MAX_PAYLOAD_BYTES });
+    const neptunWss = new WebSocketServer({ noServer: true, maxPayload: MAX_PAYLOAD_BYTES });
+    const mergedWss = new WebSocketServer({ noServer: true, maxPayload: MAX_PAYLOAD_BYTES });
+    const publicWss = new WebSocketServer({ noServer: true, maxPayload: MAX_PAYLOAD_BYTES });
 
     activeWss.on('connection', (ws) => {
         gateway.acceptActiveSocket(ws);
@@ -50,7 +52,14 @@ function attachWebSockets(server) {
     });
 
     server.on('upgrade', (request, socket, head) => {
-        const url = new URL(request.url, 'http://localhost');
+        let url;
+        try {
+            url = new URL(request.url, 'http://localhost');
+        } catch (err) {
+            socket.write('HTTP/1.1 400 Bad Request\r\n\r\n');
+            socket.destroy();
+            return;
+        }
 
         if (url.pathname === '/public/ws') {
             const publicIp = clientIpOf(request);

@@ -34,6 +34,12 @@ function listBackups() {
         .sort();
 }
 
+function removePartialCopies() {
+    fs.readdirSync(BACKUP_DIR)
+        .filter((name) => /^alert-proxy-\d{8}-\d{4}\.sqlite\.partial(-journal|-wal|-shm)?$/.test(name))
+        .forEach((name) => fs.rmSync(path.join(BACKUP_DIR, name), { force: true }));
+}
+
 function writeBackupFile(target) {
     return new Promise((resolve, reject) => {
         execFile(
@@ -53,9 +59,16 @@ async function runBackupIfDue() {
     const now = new Date();
     const file = `alert-proxy-${stamp(now)}.sqlite`;
     const target = path.join(BACKUP_DIR, file);
-    if (fs.existsSync(target)) fs.unlinkSync(target);
+    const partial = `${target}.partial`;
+    removePartialCopies();
 
-    await writeBackupFile(target);
+    try {
+        await writeBackupFile(partial);
+        fs.renameSync(partial, target);
+    } catch (err) {
+        fs.rmSync(partial, { force: true });
+        throw err;
+    }
     const sizeBytes = fs.statSync(target).size;
     store.put('lastBackup', { at: now.getTime(), file, sizeBytes });
 
