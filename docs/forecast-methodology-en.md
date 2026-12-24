@@ -3,54 +3,87 @@
 [![English](https://img.shields.io/badge/-English-blue)](https://github.com/sergeiown/Alert_Server/blob/main/docs/forecast-methodology-en.md)
 [![Українська](https://img.shields.io/badge/-%D0%A3%D0%BA%D1%80%D0%B0%D1%97%D0%BD%D1%81%D1%8C%D0%BA%D0%B0-lightgrey)](https://github.com/sergeiown/Alert_Server/blob/main/docs/forecast-methodology-uk.md)
 
-A description of the forecasting approach: where the data comes from, how the alert-probability estimate is calculated, and how the result is presented to the user. This document is deliberately kept at the concept level rather than exact code - implementation details (constants, formulas) change over time, while the general approach described here stays a reliable reference.
+How the forecast works: where the data comes from, how the odds of the next alert are estimated, how well that turns out and where it stops working. The short version: this is statistics, not a crystal ball, and the page tries to be honest about the difference.
 
-## 1. Data source
+## 1. Where the data comes from
 
-Alert history lives in an archive on the project's server, not on each computer. The archive is fed by:
+The alert history lives in one archive on the project's server, not on each computer. It is fed by:
 
-- **Live alerts.** Every alert the server sees on its continuous poll of the public [alerts.in.ua](https://alerts.in.ua/) API is recorded with its start and finish times, so history keeps growing on its own, indefinitely (the forecast uses all of it, back to February 2022).
-- **Regional backfill.** On start and then every few hours the server also requests the last month of history for every region from the same API (region level, roughly 30 days, throttled to the API's own limit), so gaps left by a restart are filled in, and a fresh deployment doesn't have to wait weeks to have enough material.
-- **Imported history.** Records collected earlier by desktop installs were imported once, so the archive already reaches back well before the server started.
+- **Live alerts.** Every alert the server sees while it polls [alerts.in.ua](https://alerts.in.ua/) is stored with its start and end time.
+- **Regional backfill.** On start, and then every few hours, the server asks the same API for the last month of every region, so a restart leaves no holes.
+- **Imported history.** Older records, region level, back to February 2022, were imported once. They feed the all-time counters and the average durations. The forecast itself looks only at the last month: things change too fast for 2023 to have an opinion about tonight.
 
-The app itself no longer stores history: it asks the server for the finished forecast for each monitored region. The model runs in Kyiv time, so the time-of-day and day-of-week effects described below always refer to Kyiv, regardless of where the computer is.
+The app keeps no history of its own. It asks the server for a finished forecast for each of your regions.
 
-Updates happen in the background (periodically, and immediately after adding a new region), not only when you happen to look. The Forecast window itself now also shows which of the two sources most recently supplied that region's data.
+**Which alerts count for a place?** All that cover it. A region counts everything inside it. A district also counts alerts declared for the whole region and for the communities inside the district. A community counts the alerts of its district and its region.
 
-Active (current) alerts are a separate, instant data channel with no forecasting model involved - they're simply matched against the list of monitored regions.
+**One raid, one wave.** Several districts often declare the same raid within seconds of each other. Alerts of one type that start within three minutes are counted as one, otherwise a single raid would look like ten.
 
-## 2. Forecasting approach
+## 2. How the odds are estimated
 
-The model estimates **intensity** (how often alerts typically occur over a given period) based on historical frequency, not on external factors (satellite data, official warnings, etc.). Day of week and hour of day feed in as small corrective factors (see below); correlation with neighboring regions and longer cycles do not.
+The model answers one question: if it is quiet right now, what are the odds that an alert starts within the next 1, 2, 3, 6, 12 or 24 hours?
 
-Key principles:
+**Step one, the usual level.** Take every quiet hour of the last 30 days in this place and look how often an alert started within the next so many hours. That share is already a decent forecast, and a modest one: a region with two alerts a month will not suddenly get a scary number.
 
-- **Collapsing simultaneous waves.** When a whole region is tracked, alerts from every district within it are merged into one shared history (see §1). During a mass attack, several districts of the same region can declare an alert of the same type within seconds of one another - left unprocessed, this both inflates the estimated intensity and, worse, swamps the ETA calculation with a cluster of near-zero gaps that has nothing to do with how often the region is actually hit (confirmed on real data: two thirds of all recorded gaps for one region turned out to be under a minute, purely from this). Alerts of the same type starting within a few minutes of each other are therefore collapsed into one - the earliest in that wave.
-- **Recency weighting.** Not all historical alerts count equally - recent alerts carry far more weight than older ones. An alert's influence decays exponentially over time (the weight's "half-life" is roughly a day), so the short-term component of the estimate is driven by the last one to two weeks of activity.
-- **Long-horizon baseline (plateau).** Besides the fast-decaying short-term estimate, a second, long-horizon one is also calculated - the same way, but with much slower decay, based on all the history in the archive. The final estimate is the maximum of the two: right after an alert, the short-term estimate dominates (reacts quickly); if there's been no alert for a long time, the short-term estimate fades and the baseline naturally takes over, instead of continuing to decay toward zero. This prevents the estimated time until the next alert from growing unbounded during a lull and never approaching realistic values. The baseline's own decay rate isn't an arbitrary guess: it was calibrated by walk-forward backtesting the model against several years of real nationwide alert history (a public siren-log dataset covering 2022-2026, unrelated to the live API), scored on exactly the subset of days where the baseline actually determines the outcome - a clear, non-boundary best value came out of that search, replacing what had been an untested constant.
-- **Day-of-week adjustment.** When there's enough accumulated history for a region/alert type, the estimate is also scaled by a small factor reflecting how much busier or quieter today's weekday historically is for that region. The factor is shrunk toward neutral (1.0) when there isn't much same-weekday history yet (so a couple of coincidences don't get read as a real pattern), and is always capped in both directions - in practice, while history is still limited, the effect is usually modest (a few percent).
-- **Hour-of-day adjustment.** Same principle as the day-of-week one, but for the 24 hours of the day - the estimate is scaled by a factor reflecting how much busier or quieter the current hour historically is for that region/type. Occurrences of "this hour" accumulate faster than occurrences of "this weekday" (every calendar day contributes one), so the shrink-toward-neutral behavior is correspondingly more conservative. The day-of-week and hour-of-day factors apply independently of each other.
-- **Separate estimate per region and per alert type.** Overall intensity is calculated for the region as a whole, and separately for each alert type (air raid, artillery shelling, etc.). For rare types (few historical occurrences), the estimate is "smoothed" toward the region's overall intensity, proportional to that type's share of all alerts - this prevents sharp, noisy estimates when there's very little data.
-- **Significance threshold.** If the estimated intensity is too small (the region has essentially no alert history), no forecast is shown for it - there's no point outputting a number built on statistical noise.
-- **The estimate is always "live".** Intensity isn't calculated once and kept forever - it's recomputed from scratch every time, based on the current moment and the accumulated history.
+**Step two, what is different right now.** The usual level is nudged up or down by:
 
-The result of this calculation is a number - "alerts per day" - for the region and for each alert type separately. From it is derived the probability of an alert within a given time window (via the standard formula for at least one event in a Poisson process). The approximate "time until the next alert" shown alongside it, however, is **not** derived from that same number (1/intensity, the mean of an exponential distribution) - real alert timing is irregular enough (mostly-quick repeats with occasional long lulls) that the mean can sit well above the typical experience, which used to show ETAs that visibly contradicted the "typically" range right next to them. It's grounded instead in the actual median gap between that type's past alerts, alongside a "typically" range (a narrow band around that median, not a full interquartile range) - shown only when there's enough history for it, and only when the band itself is narrow enough to be useful; a technically-correct but very wide range is dropped rather than shown as false precision.
+- the last week compared with the month;
+- the last 24 and the last 6 hours compared with the usual pace;
+- how long the quiet has lasted;
+- the hour of the day (this pattern is taken from the whole country, because a single region has too few alerts to tell a habit from a coincidence);
+- the neighbouring regions: which of them are under an alert, and where one started within the last hour;
+- how restless the whole country is compared with its usual self;
+- for Kyiv, districts and communities: whether the region around them is under an alert.
 
-## 3. How the result is presented to the user
+How hard each nudge pushes is nobody's guess. The weights are fitted by a plain logistic regression on the archive since 31 August 2026, when it became detailed down to districts, separately for regions and for smaller places. The [script that does it](../alert-proxy-node/scripts/fit-forecast.js) prints the check from the next section, so every refit has to pass the same exam.
 
-The same underlying intensity calculation is used differently in three places in the app - it's important to understand this, because their numbers don't always match each other:
+**Other alert types**, such as shelling, stop at step one. The nudges were tried on them and made things worse.
 
-1. **The Forecast window** - an expanded card per region: descriptive statistics from history (alert count, average interval, most common time of day and day of week - shown for information only, without affecting the model itself), a breakdown by alert type, and for each type, a probability over the short window described below plus an approximate interval. Cards are sorted from the soonest expected alert to the furthest, with active alerts always on top. If both a region and one of its own districts are tracked, only the region is shown in the list (to avoid duplicating the same thing). While an alert is actively ongoing in a region, the forecast is marked as not applicable for now, and replaced by that alert's own start time and current running duration, plus that alert type's average duration - over the last 24 hours and over the whole observation period (the number of days between the earliest finished alert of that type in the archive and today).
-2. **"Alert approaching" notifications** - fires when the approximate interval to the most likely alert type falls within the time window the user configured. The closer the expected alert, the more often the reminder repeats. If many regions "fire" at once, only a few of the soonest are shown, to avoid a flood of notifications.
-3. **The tray popup** ("what's expected soon") - a simplified, less precise variant of the same calculation, meant only as a general pointer in the list; this value can shift unpredictably on every refresh and shouldn't be treated as a precise countdown. The active-alerts list in that same popup (opened by clicking the tray icon) likewise shows the start time, current running duration, and average duration of that alert type over the last 24 hours and over the whole observation period, while it's ongoing.
+**While an alert is active**, the forecast counts as if it ended this very minute. An alert that has been on for more than two days is treated as background: it says nothing about the next one.
 
-## 4. Known limitations of the approach
+## 3. How good is it
 
-- **Seasonality is only partly accounted for.** Day of week and hour of day each nudge the estimate via a small, independent factor (see §2). With limited accumulated history (typically true for a newly tracked region), both adjustments are deliberately kept close to neutral - they only sharpen with more time. Longer cycles (e.g. month-to-month seasonal swings) still aren't accounted for.
-- **Doesn't account for correlation between neighboring regions.** A mass strike hitting several regions at once ("something is happening nationwide right now") is estimated independently for each one - broader national activity doesn't raise the estimate for a specific quiet region. This is technically feasible (the app already receives the full nationwide active-alert list every few minutes), but deliberately not added yet: without a solid historical baseline to calibrate "normal" simultaneous activity against, a signal like this is easy to make either too noisy or misleading - and the downside of getting a threat-relevant model wrong outweighs the upside here.
-- **Doesn't use any external signals** (intelligence, official warnings, airspace data) - historical frequency only. This is a hard limitation without a new data source - alerts.in.ua doesn't provide this data.
-- **The short-term component of the model has a short "memory horizon"** (roughly a day) - it reacts well to a sudden pickup in activity, but on its own doesn't see longer cycles; the long-horizon baseline and the day-of-week adjustment partly compensate for this, but neither is genuine cycle detection. In particular, a short burst (2-3 alerts within a few hours) isn't specifically recognized as its own signal - tested against real data: a direct attempt via the empirical gap distribution (below) doesn't reliably improve the estimate in that exact situation, and sometimes makes it worse, so "burst sensitivity" isn't implemented.
-- **A shorter memory horizon specifically for busy regions was also tried and reverted.** The idea: the more history a region/type has, the faster its short-term component should react (a shorter half-life). In practice, for a region with a regular rather than "bursty" rhythm (a fairly stable average interval between alerts), this backfires - a half-life shorter than the typical gap between alerts decays away almost completely before the next one happens, so the estimate is systematically too low most of the time and shows a longer, not shorter, approximate interval. Tested against synthetic data reproducing a real average interval: speeding up the decay added 2-4 hours to the approximate interval instead of the intended reduction, so it isn't implemented.
-- **The probability window is 3 hours, not a day.** "At least one alert" probability via (1 - e^(-λ)) shoots toward 100% once intensity is roughly 5 alerts a day or more - now typical for an active region - so "today" would read as the same meaningless "100%" for nearly all of them. The probability is instead computed for a short window (λ scaled down proportionally, not a change to the underlying intensity model itself) - it stays meaningfully different between regions even at high activity (checked against real data for three differently active regions: roughly 44-53% at a 1-hour window, 66-78% at 2 hours - both clearly distinct, unlike a uniform "100%" over a full day; wider windows like 3-6 hours converge a bit further). 3 hours was chosen as a deliberate trade-off between that differentiation and a longer, more practically useful lookahead. If even this window's figure is still too close to 100% (genuinely extreme activity), the expected alert count for the full day is shown alongside it (the same λ, not clamped to 0-100%) - it keeps telling a very active region apart from a merely active one.
-- **A single number, now with a range.** In the Forecast window, the point estimate (probability, approximate interval) now comes with an actual range too - a band around the median (roughly the 35th-65th percentile of historical gaps between alerts, deliberately narrower than a full interquartile range, and only shown once it's narrow enough relative to the median to actually be useful) - a more honest picture than one number alone. Notifications and the tray popup still show only the point number (less room for text there).
-- Tracking a whole region aggregates the statistics of every district or hromada within it into one estimate - this can smooth over or distort the pattern of an individual hot/quiet spot inside it.
+It was checked the only fair way: every week was predicted with weights fitted strictly on the weeks before it, and then compared with what really happened. Seven weeks, about 47,000 checks of the 3-hour window:
+
+| The forecast said | It happened in regions | It happened in districts |
+| ---: | ---: | ---: |
+| 5% | 7% | 5% |
+| 15% | 14% | 15% |
+| 25% | 22% | 25% |
+| 35% | 34% | 35% |
+| 45% | 45% | 44% |
+| 55% | 55% | 54% |
+| 65% | 66% | 65% |
+| 75% | 73% | 71% |
+| 85% | 82% | 84% |
+| 95% | 93% | 94% |
+
+What else came out of it:
+
+- **Against the plain usual level** from step one, the error is 6 to 8 percent smaller. Against the previous version of this model it is 13 percent smaller, and that one was also far too sure of itself: when it said 65%, the alert came 50 times out of 100.
+- **The named time** ("in about 2 hours") is a median: half of the alerts should come earlier and half later. In reality 46 to 53 percent came earlier.
+- **The "typically" range** is meant to hold the middle half of the cases. In reality it holds 39 to 47 percent.
+- **A forecast notification** with the default two-hour window comes true within those two hours in 45 cases out of 100 in Kyiv, where a random moment gives 28. In Kyiv region it is 80 out of 100, but a random moment there already gives 79: alerts are simply that frequent.
+
+In other words, the forecast knows rather well how restless a place is, and a little about the next few hours. It knows nothing about a raid being prepared for tonight. Those who do know are not in the habit of publishing it.
+
+## 4. What you see in the app
+
+1. **The Forecast window**, one card per region:
+   - *Probability* is the chance of at least one alert within the next 3 hours. Not for the whole day, because for a busy region "today" is always 100%, which is true and useless.
+   - *In about* is the median from the previous section, and *typically* is the range around it: in a quarter of the cases the alert comes before it, in a quarter after it. The range is wide because reality is.
+   - *Estimated number of alerts today* is what has already been recorded, plus the rest of the day at a pace halfway between the last week and the last 24 hours.
+   - The most common time and weekday, the intervals and the counters describe the past and do not affect the forecast.
+   - Cards go from the soonest expected alert to the furthest, active alerts always on top. If you track both a region and one of its districts, the list shows only the region. While an alert is active, the card shows when it started, how long it has lasted and how long such alerts usually last.
+2. **Forecast notifications** appear when the median falls inside the window you set, two hours by default. In plain words: an alert within that time is more likely than not. If many regions qualify at once, only the nearest few are named.
+3. **The tray popup** shows the same number in a short list. It moves with every update, so treat it as a hint and not as a countdown.
+
+Current alerts are a separate, instant channel and have nothing to do with any of this.
+
+## 5. Known limits
+
+- **No outside signals.** Only the history of alerts. The live targets from the map were tried as well: they improved the error by less than one percent, so they stayed on the map.
+- **The day of the week does not count.** It did in the previous version. On the archive it adds nothing.
+- **Rare situations are rare.** A busy region that stays silent for more than a day happens only a handful of times a season, so in such a lull the estimate is rougher than usual.
+- **A region is the sum of its districts.** "An alert in the region" may well be at its far end. If that matters, track your own district.
+- **Statistics always look back.** The weights are refitted from time to time and the last month always speaks the loudest, but a sudden change of habits on the other side becomes visible only after it has happened.

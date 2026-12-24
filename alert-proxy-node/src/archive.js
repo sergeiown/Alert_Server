@@ -25,8 +25,10 @@ const existingColumns = db.prepare('PRAGMA table_info(alert_events)').all().map(
 if (!existingColumns.includes('updated_at')) db.exec('ALTER TABLE alert_events ADD COLUMN updated_at TEXT');
 if (!existingColumns.includes('deleted_at')) db.exec('ALTER TABLE alert_events ADD COLUMN deleted_at TEXT');
 db.exec('CREATE INDEX IF NOT EXISTS idx_alert_events_started ON alert_events(started_at)');
-db.exec('CREATE INDEX IF NOT EXISTS idx_alert_events_uid ON alert_events(location_uid)');
-db.exec('CREATE INDEX IF NOT EXISTS idx_alert_events_oblast ON alert_events(location_oblast)');
+db.exec('CREATE INDEX IF NOT EXISTS idx_alert_events_place ON alert_events(location_uid, started_at, deleted_at, alert_type, finished_at)');
+db.exec('CREATE INDEX IF NOT EXISTS idx_alert_events_region ON alert_events(location_oblast, started_at, deleted_at, alert_type, finished_at)');
+db.exec('DROP INDEX IF EXISTS idx_alert_events_uid');
+db.exec('DROP INDEX IF EXISTS idx_alert_events_oblast');
 db.exec(`CREATE TABLE IF NOT EXISTS neptun_threats (
     id TEXT PRIMARY KEY,
     first_seen INTEGER NOT NULL,
@@ -126,13 +128,18 @@ function upsertMany(alerts) {
 }
 
 const ALERT_COLUMNS = 'id, location_uid, location_title, location_oblast, alert_type, started_at, finished_at, deleted_at';
-const selectByStateOrUid = db.prepare(`SELECT ${ALERT_COLUMNS} FROM alert_events WHERE location_oblast = ? OR location_uid = ?`);
-const selectByUid = db.prepare(`SELECT ${ALERT_COLUMNS} FROM alert_events WHERE location_uid = ?`);
+const selectByRegion = db.prepare('SELECT alert_type, started_at, finished_at FROM alert_events WHERE location_oblast = ? AND deleted_at IS NULL');
+const selectByUids = db.prepare('SELECT alert_type, started_at, finished_at FROM alert_events WHERE location_uid IN (SELECT value FROM json_each(?)) AND deleted_at IS NULL');
+const selectAirRaidsSince = db.prepare("SELECT location_oblast, started_at, finished_at FROM alert_events WHERE location_oblast IN (SELECT value FROM json_each(?)) AND started_at >= ? AND alert_type = 'air_raid' AND deleted_at IS NULL");
 const selectFromDay = db.prepare(`SELECT ${ALERT_COLUMNS} FROM alert_events WHERE started_at >= ?`);
 const selectActiveSince = db.prepare(`SELECT ${ALERT_COLUMNS} FROM alert_events WHERE deleted_at IS NULL AND (finished_at IS NULL OR finished_at > ?)`);
 
-function getRegionAlerts(uid, stateName) {
-    return stateName ? selectByStateOrUid.all(stateName, String(uid)) : selectByUid.all(String(uid));
+function getPlaceAlerts({ stateName, alertUids }) {
+    return stateName ? selectByRegion.all(stateName) : selectByUids.all(JSON.stringify(alertUids));
+}
+
+function getAirRaidsSince(stateNames, sinceIso) {
+    return selectAirRaidsSince.all(JSON.stringify(stateNames), sinceIso);
 }
 
 function getAlertsFromDay(dayKey) {
@@ -221,4 +228,4 @@ function getStats() {
     };
 }
 
-module.exports = { recordActiveAlerts, upsertMany, getRegionAlerts, getAlertsFromDay, getAlertsActiveSince, recordThreats, pruneOldThreats, pruneOld, getStats, getThreatsSince, getAlertStartsSince };
+module.exports = { recordActiveAlerts, upsertMany, getPlaceAlerts, getAirRaidsSince, getAlertsFromDay, getAlertsActiveSince, recordThreats, pruneOldThreats, pruneOld, getStats, getThreatsSince, getAlertStartsSince };

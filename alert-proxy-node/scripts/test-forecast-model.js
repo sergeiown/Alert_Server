@@ -1,18 +1,17 @@
 // Copyright (c) 2024-2026 Serhii I. Myshko
 // Licensed under the MIT License. See LICENSE for details.
 
-const assert = require('assert');
-const forecastConfig = require('../src/forecastConfig');
-const { estimateRegionLambda, computeStats, DAY_MS } = require('../src/forecastModel');
+const assert = require('node:assert');
+const { Timeline, HORIZONS_HOURS, HOUR_MS, DAY_MS } = require('../src/forecastTimeline');
+const { FEATURES, describeCountry, surroundingsOf, predictShares, timeUntilShare, usualShare, wavesPerDay } = require('../src/forecastPredictor');
+const { describePlace } = require('../src/forecastPlaces');
+const { readAlerts, collapseWaves, timelineOf, computeStats } = require('../src/forecastModel');
+const weights = require('../resources/forecast-model.json');
+const states = require('../resources/states.json');
+const neighbours = require('../resources/neighbours.json');
 
-function buildUniformAlerts(count, intervalDays, endMs) {
-    const alerts = [];
-    for (let i = 0; i < count; i++) {
-        const startedAt = new Date(endMs - i * intervalDays * DAY_MS).toISOString();
-        alerts.push({ id: i, alert_type: 'air_raid', started_at: startedAt, finished_at: startedAt, deleted_at: null });
-    }
-    return alerts;
-}
+const MINUTE_MS = 60 * 1000;
+const NOW = Date.parse('2026-12-10T12:30:00Z');
 
 function run(name, fn) {
     try {
@@ -25,184 +24,175 @@ function run(name, fn) {
     }
 }
 
-const lastAlertMs = Date.parse('2026-01-01T00:00:00.000Z');
+const near = (actual, expected, tolerance, label) => assert.ok(Math.abs(actual - expected) <= tolerance, `${label}: ${actual} is not close to ${expected}`);
+const row = (startMs, minutes, type = 'air_raid') => ({
+    alert_type: type,
+    started_at: new Date(startMs).toISOString(),
+    finished_at: minutes === null ? null : new Date(startMs + minutes * MINUTE_MS).toISOString(),
+});
+const every = (hours, days, minutes = 30, lastMs = NOW - 2 * HOUR_MS, type = 'air_raid') =>
+    Array.from({ length: Math.floor((days * 24) / hours) }, (_, i) => row(lastMs - i * hours * HOUR_MS, minutes, type));
+const calmCountry = () => describeCountry(new Map(Object.keys(states).map((uid) => [uid, timelineOf(readAlerts(every(6, 32)), NOW)])), NOW);
+const statsOf = (rows, uid = '14', country = calmCountry(), nowMs = NOW) => {
+    const alerts = readAlerts(rows);
+    const place = describePlace(uid);
+    return computeStats(alerts, collapseWaves(alerts), nowMs, surroundingsOf(country, place), weights[place.kind]);
+};
+const airRaid = (stats) => stats.typeBreakdown.find((entry) => entry.type === 'air_raid');
 
-const alerts = buildUniformAlerts(63, 1, lastAlertMs);
+run('alerts of one type within three minutes are one wave, other types stay separate', () => {
+    const alerts = readAlerts([row(NOW, 10), row(NOW + MINUTE_MS, 10), row(NOW + 2 * MINUTE_MS, 10, 'artillery_shelling'), row(NOW + 10 * MINUTE_MS, 10)]);
+    assert.strictEqual(collapseWaves(alerts).length, 3);
+});
 
-const configNoHourOfDay = { ...forecastConfig, HOUR_OF_DAY_MAX_MULTIPLIER: 1 };
+run('alerts are sorted and rows without a start time are dropped', () => {
+    const alerts = readAlerts([row(NOW, 10), { alert_type: 'air_raid', started_at: null, finished_at: null }, row(NOW - DAY_MS, null)]);
+    assert.deepStrictEqual(alerts.map((alert) => alert.startMs), [NOW - DAY_MS, NOW]);
+    assert.strictEqual(alerts[0].endMs, Infinity);
+});
 
-run('plateaus at baseline instead of unbounded growth after 5 days of silence', () => {
-    const nowMs = lastAlertMs + 5 * DAY_MS;
-    const { lambda, baselineLambda } = estimateRegionLambda(alerts, nowMs, configNoHourOfDay);
+run('overlapping alerts make one busy period and the next start is counted after it', () => {
+    const timeline = new Timeline(readAlerts([row(NOW, 60), row(NOW + 30 * MINUTE_MS, 60), row(NOW + 5 * HOUR_MS, 10)]), NOW, NOW + DAY_MS);
+    assert.strictEqual(timeline.stateAt(NOW + 80 * MINUTE_MS).active, true);
+    assert.deepStrictEqual(timeline.stateAt(NOW + 2 * HOUR_MS), { active: false, sinceMs: 30 * MINUTE_MS });
+    assert.strictEqual(timeline.untilNextAfter(NOW + 2 * HOUR_MS), 3 * HOUR_MS);
+});
 
-    const etaMs = (1 / lambda) * DAY_MS;
-    const ceilingEtaMs = (1 / baselineLambda) * DAY_MS;
+run('an alert that nobody ever closed stops counting as active after two days', () => {
+    const timeline = timelineOf(readAlerts([row(NOW - 40 * HOUR_MS, null)]), NOW);
+    assert.strictEqual(timeline.stateAt(NOW).active, true);
+    const stuck = timelineOf(readAlerts([row(NOW - 5 * DAY_MS, null)]), NOW);
+    assert.strictEqual(stuck.stateAt(NOW).active, false);
+});
 
-    assert.ok(lambda > 0, 'lambda should still be positive');
-    assert.ok(
-        etaMs <= ceilingEtaMs * 1.001,
-        `ETA (${(etaMs / 3600000).toFixed(2)}h) should not exceed the baseline ceiling (${(ceilingEtaMs / 3600000).toFixed(2)}h)`
+run('the usual share matches a steady rhythm: an alert every six hours', () => {
+    const timeline = timelineOf(readAlerts(every(6, 32, 1)), NOW);
+    near(usualShare(timeline, NOW, HORIZONS_HOURS.indexOf(3)), 0.5, 0.03, 'three hours out of six');
+    assert.ok(usualShare(timeline, NOW, HORIZONS_HOURS.indexOf(6)) > 0.95);
+    near(wavesPerDay(timeline, NOW), 4, 0.1, 'waves a day');
+});
+
+run('without weights the shares are the usual ones', () => {
+    const timeline = timelineOf(readAlerts(every(9, 32)), NOW);
+    const shares = predictShares(timeline, NOW, null, null);
+    shares.forEach((share, h) => near(share, usualShare(timeline, NOW, h), 0.003, `${HORIZONS_HOURS[h]} h`));
+});
+
+run('shares never go down as the horizon grows', () => {
+    const country = calmCountry();
+    [every(2, 32), every(9, 32), every(100, 32), [row(NOW - 20 * DAY_MS, 30)]].forEach((rows) => {
+        ['14', '31', '39'].forEach((uid) => {
+            const place = describePlace(uid);
+            const shares = predictShares(timelineOf(readAlerts(rows), NOW), NOW, surroundingsOf(country, place), weights[place.kind]);
+            shares.forEach((share, h) => assert.ok(share > 0 && share < 1 && (h === 0 || share >= shares[h - 1]), shares.join(' ')));
+        });
+    });
+});
+
+run('the time until a share is read between the horizons and beyond the last one', () => {
+    const shares = HORIZONS_HOURS.map((hours) => 1 - Math.exp(-hours / 10));
+    near(timeUntilShare(shares, 0.5) / HOUR_MS, 10 * Math.LN2, 0.01, 'median');
+    near(timeUntilShare(shares, 0.05) / HOUR_MS, -10 * Math.log(0.95), 0.01, 'inside the first hour');
+    near(timeUntilShare(shares, 0.95) / HOUR_MS, -10 * Math.log(0.05), 0.01, 'after a day');
+});
+
+run('the shipped weights cover both kinds of places and every feature', () => {
+    assert.deepStrictEqual(weights.features, FEATURES);
+    ['region', 'district'].forEach((kind) => {
+        assert.deepStrictEqual(Object.keys(weights[kind]), ['1', '2', '3', '6', '12']);
+        Object.values(weights[kind]).forEach((list) => assert.ok(list.length === FEATURES.length && list.every(Number.isFinite)));
+    });
+});
+
+run('neighbours are mutual and point at real regions', () => {
+    Object.entries(neighbours).forEach(([uid, list]) =>
+        list.forEach((other) => {
+            assert.ok(states[other], `${other} is not a region`);
+            assert.ok(neighbours[other].includes(uid), `${uid} and ${other} are not mutual`);
+        })
     );
 });
 
-run('fresh alert: recentLambda dominates, matches pre-fix behavior', () => {
-    const nowMs = lastAlertMs;
-    const { lambda, recentLambda } = estimateRegionLambda(alerts, nowMs, configNoHourOfDay);
-    assert.ok(
-        Math.abs(lambda - recentLambda) < 1e-9,
-        `lambda (${lambda}) should equal recentLambda (${recentLambda}) right after an alert`
-    );
+run('a place is covered by the alerts of everything around and inside it', () => {
+    const region = describePlace('14');
+    assert.strictEqual(region.stateName, states['14']);
+    assert.strictEqual(region.kind, 'region');
+
+    const community = describePlace('564');
+    assert.deepStrictEqual(community.alertUids, ['564', '12', '149']);
+    assert.strictEqual(community.parentUid, '12');
+
+    const district = describePlace('149');
+    assert.ok(district.alertUids.includes('12') && district.alertUids.includes('564'));
+    assert.ok(describePlace('5351').alertUids.includes('47'));
+    assert.deepStrictEqual(describePlace('999999').alertUids, ['999999']);
 });
 
-run('monotonic during silence: never increases as silence continues, then plateaus', () => {
-    const samples = [];
-    for (let days = 0; days <= 30; days += 0.5) {
-        const nowMs = lastAlertMs + days * DAY_MS;
-        const { lambda } = estimateRegionLambda(alerts, nowMs, configNoHourOfDay);
-        samples.push(lambda);
-    }
-
-    for (let i = 1; i < samples.length; i++) {
-        assert.ok(
-            samples[i] <= samples[i - 1] + 1e-12,
-            `lambda increased at sample ${i} (${samples[i]} > ${samples[i - 1]}) - should be non-increasing during silence`
-        );
-    }
+run('the capital is a city inside its region: the region is the parent, not a neighbour', () => {
+    const kyiv = describePlace('31');
+    assert.strictEqual(kyiv.kind, 'district');
+    assert.strictEqual(kyiv.parentUid, '14');
+    assert.ok(!kyiv.neighbours.includes('31') && kyiv.neighbours.length > 0);
 });
 
-run('no history at all still returns lambda 0 (no meaningful signal)', () => {
-    const { lambda } = estimateRegionLambda([], lastAlertMs, forecastConfig);
-    assert.strictEqual(lambda, 0);
+run('no alerts in the last month means no forecast', () => {
+    assert.strictEqual(statsOf([]), null);
+    assert.strictEqual(statsOf([row(NOW - 40 * DAY_MS, 30)]), null);
 });
 
-function buildWeekdayOnlyAlerts(weeks, targetWeekday, endMs) {
-    const alerts = [];
-    const endWeekday = new Date(endMs).getUTCDay();
-    const alignMs = endMs - ((endWeekday - targetWeekday + 7) % 7) * DAY_MS;
-    for (let i = 0; i < weeks; i++) {
-        const startedAt = new Date(alignMs - i * 7 * DAY_MS).toISOString();
-        alerts.push({ id: i, alert_type: 'air_raid', started_at: startedAt, finished_at: startedAt, deleted_at: null });
-    }
-    return alerts;
-}
-
-run('seasonality: a region that only ever alerts on Fridays gets boosted on a Friday query', () => {
-    const friday = 5;
-    const endMs = Date.parse('2026-01-02T00:00:00.000Z');
-    const weekdayAlerts = buildWeekdayOnlyAlerts(12, friday, endMs);
-
-    const nowFriday = endMs;
-    const nowSaturday = endMs + 1 * DAY_MS;
-
-    const { seasonality: seasonalityOnFriday } = estimateRegionLambda(weekdayAlerts, nowFriday, forecastConfig);
-    const { seasonality: seasonalityOnSaturday } = estimateRegionLambda(weekdayAlerts, nowSaturday, forecastConfig);
-
-    assert.ok(
-        seasonalityOnFriday > 1,
-        `expected a Friday-only region to be boosted on a Friday query, got ${seasonalityOnFriday}`
-    );
-    assert.ok(
-        seasonalityOnSaturday < 1,
-        `expected a Friday-only region to be suppressed on a Saturday query, got ${seasonalityOnSaturday}`
-    );
+run('the answer keeps every field the released apps read', () => {
+    const stats = statsOf([...every(5, 60), ...every(48, 30, 15, NOW - 9 * HOUR_MS, 'artillery_shelling')]);
+    assert.deepStrictEqual(Object.keys(stats).sort(), ['avgGapMs', 'count', 'lastAlertDurationMs', 'mostCommonBucket', 'mostCommonWeekdays', 'perDay', 'sinceLastMs', 'todayWeekday', 'typeBreakdown']);
+    assert.ok(['night', 'morning', 'day', 'evening'].includes(stats.mostCommonBucket));
+    assert.strictEqual(stats.todayWeekday, 4);
+    near(stats.perDay, 5.3, 0.1, 'per day');
+    assert.strictEqual(stats.sinceLastMs, 90 * MINUTE_MS);
+    assert.strictEqual(stats.lastAlertDurationMs, 30 * MINUTE_MS);
+    stats.typeBreakdown.forEach((entry) => {
+        assert.deepStrictEqual(Object.keys(entry).sort(), ['count', 'expectedToday', 'gapRange', 'percent', 'probabilityToday', 'projectedNextMs', 'type']);
+        assert.ok(Number.isFinite(entry.projectedNextMs) && entry.projectedNextMs > 0);
+        assert.ok(entry.gapRange.low <= entry.projectedNextMs && entry.projectedNextMs <= entry.gapRange.high);
+        assert.strictEqual(entry.projectedNextMs % (5 * MINUTE_MS), 0);
+    });
+    assert.deepStrictEqual(stats.typeBreakdown.map((entry) => entry.type), ['air_raid', 'artillery_shelling']);
 });
 
-run('seasonality: never scales the estimate beyond SEASONALITY_MAX_MULTIPLIER either way', () => {
-    const friday = 5;
-    const endMs = Date.parse('2026-01-02T00:00:00.000Z');
-    const weekdayAlerts = buildWeekdayOnlyAlerts(52, friday, endMs);
-
-    const { seasonality: onFriday } = estimateRegionLambda(weekdayAlerts, endMs, forecastConfig);
-    const { seasonality: onSaturday } = estimateRegionLambda(weekdayAlerts, endMs + DAY_MS, forecastConfig);
-
-    assert.ok(onFriday <= forecastConfig.SEASONALITY_MAX_MULTIPLIER + 1e-9, `Friday multiplier ${onFriday} exceeds the cap`);
-    assert.ok(
-        onSaturday >= 1 / forecastConfig.SEASONALITY_MAX_MULTIPLIER - 1e-9,
-        `Saturday multiplier ${onSaturday} exceeds the cap`
-    );
+run('a long calm in a busy region lowers the forecast instead of raising it', () => {
+    const fresh = airRaid(statsOf(every(1.5, 32, 20, NOW - 40 * MINUTE_MS)));
+    const calm = airRaid(statsOf(every(1.5, 32, 20, NOW - 20 * HOUR_MS)));
+    assert.ok(calm.probabilityToday < fresh.probabilityToday, `${calm.probabilityToday} against ${fresh.probabilityToday}`);
+    assert.ok(calm.projectedNextMs > fresh.projectedNextMs);
 });
 
-run('seasonality: shrinks toward neutral (1) with only a couple of same-weekday occurrences', () => {
-    const friday = 5;
-    const endMs = Date.parse('2026-01-02T00:00:00.000Z');
-    const weekdayAlerts = buildWeekdayOnlyAlerts(2, friday, endMs);
-
-    const { seasonality } = estimateRegionLambda(weekdayAlerts, endMs, forecastConfig);
-    assert.ok(
-        seasonality < 1.5,
-        `with only 2 same-weekday occurrences, the adjustment should be heavily shrunk, got ${seasonality}`
-    );
+run('alerts in the neighbouring regions raise the forecast', () => {
+    const busy = new Map(Object.keys(states).map((uid) => [uid, timelineOf(readAlerts([...every(6, 32), ...(neighbours['14'].includes(uid) ? [row(NOW - 10 * MINUTE_MS, null)] : [])]), NOW)]));
+    const quiet = airRaid(statsOf(every(6, 32)));
+    const alarmed = airRaid(statsOf(every(6, 32), '14', describeCountry(busy, NOW)));
+    assert.ok(alarmed.probabilityToday > quiet.probabilityToday + 0.1, `${alarmed.probabilityToday} against ${quiet.probabilityToday}`);
 });
 
-function buildHourOnlyAlerts(days, targetHour, endMs) {
-    const alerts = [];
-    const end = new Date(endMs);
-    const alignMs = new Date(end.getFullYear(), end.getMonth(), end.getDate(), targetHour).getTime();
-    for (let i = 0; i < days; i++) {
-        const startedAt = new Date(alignMs - i * DAY_MS).toISOString();
-        alerts.push({ id: i, alert_type: 'air_raid', started_at: startedAt, finished_at: startedAt, deleted_at: null });
-    }
-    return alerts;
-}
-
-run('hour-of-day: a region that only ever alerts at 3 AM gets boosted at a 3 AM query', () => {
-    const hour3am = 3;
-    const endMs = new Date(2026, 0, 30, hour3am).getTime();
-    const hourAlerts = buildHourOnlyAlerts(60, hour3am, endMs);
-
-    const nowAt3am = endMs;
-    const nowAt3pm = new Date(2026, 0, 30, 15).getTime();
-
-    const { hourOfDay: atNight } = estimateRegionLambda(hourAlerts, nowAt3am, forecastConfig);
-    const { hourOfDay: atAfternoon } = estimateRegionLambda(hourAlerts, nowAt3pm, forecastConfig);
-
-    assert.ok(atNight > 1, `expected a 3am-only region to be boosted at a 3am query, got ${atNight}`);
-    assert.ok(atAfternoon < 1, `expected a 3am-only region to be suppressed at a 3pm query, got ${atAfternoon}`);
+run('neighbours do not touch the forecast of shelling', () => {
+    const shelling = every(20, 32, 15, NOW - 3 * HOUR_MS, 'artillery_shelling');
+    const busy = describeCountry(new Map(Object.keys(states).map((uid) => [uid, timelineOf(readAlerts([...every(6, 32), row(NOW - 10 * MINUTE_MS, null)]), NOW)])), NOW);
+    assert.deepStrictEqual(statsOf(shelling).typeBreakdown, statsOf(shelling, '14', busy).typeBreakdown);
 });
 
-run('hour-of-day: never scales the estimate beyond HOUR_OF_DAY_MAX_MULTIPLIER either way', () => {
-    const hour3am = 3;
-    const endMs = new Date(2026, 0, 30, hour3am).getTime();
-    const hourAlerts = buildHourOnlyAlerts(365, hour3am, endMs);
-
-    const { hourOfDay: atNight } = estimateRegionLambda(hourAlerts, endMs, forecastConfig);
-    const { hourOfDay: atAfternoon } = estimateRegionLambda(hourAlerts, new Date(2026, 0, 30, 15).getTime(), forecastConfig);
-
-    assert.ok(
-        atNight <= forecastConfig.HOUR_OF_DAY_MAX_MULTIPLIER + 1e-9,
-        `3am multiplier ${atNight} exceeds the cap`
-    );
-    assert.ok(
-        atAfternoon >= 1 / forecastConfig.HOUR_OF_DAY_MAX_MULTIPLIER - 1e-9,
-        `3pm multiplier ${atAfternoon} exceeds the cap`
-    );
+run('while an alert lasts the forecast counts from its end, as if it ended now', () => {
+    const stats = statsOf([...every(6, 32), row(NOW - 20 * MINUTE_MS, null)]);
+    assert.strictEqual(stats.sinceLastMs, null);
+    assert.strictEqual(stats.lastAlertDurationMs, null);
+    assert.ok(Number.isFinite(airRaid(stats).projectedNextMs));
 });
 
-run('hour-of-day: shrinks toward neutral (1) with only a couple of same-hour occurrences', () => {
-    const hour3am = 3;
-    const endMs = new Date(2026, 0, 30, hour3am).getTime();
-    const hourAlerts = buildHourOnlyAlerts(2, hour3am, endMs);
-
-    const { hourOfDay } = estimateRegionLambda(hourAlerts, endMs, forecastConfig);
-    assert.ok(
-        hourOfDay < 1.5,
-        `with only 2 same-hour occurrences, the adjustment should be heavily shrunk, got ${hourOfDay}`
-    );
+run('the last alert is the one that ended last, not the one that started last', () => {
+    const stats = statsOf([row(NOW - 5 * HOUR_MS, 270), row(NOW - 4 * HOUR_MS, 20)]);
+    assert.strictEqual(stats.sinceLastMs, 30 * MINUTE_MS);
+    assert.strictEqual(stats.lastAlertDurationMs, 270 * MINUTE_MS);
 });
 
-run('gapRange: omitted when there are fewer gaps than MIN_GAP_SAMPLES_FOR_RANGE', () => {
-    const fewAlerts = buildUniformAlerts(forecastConfig.MIN_GAP_SAMPLES_FOR_RANGE, 1, lastAlertMs);
-    const stats = computeStats(fewAlerts, lastAlertMs, forecastConfig);
-    assert.strictEqual(stats.typeBreakdown[0].gapRange, null);
-});
-
-run('gapRange: present and low <= high once there is enough history', () => {
-    const stats = computeStats(alerts, lastAlertMs, forecastConfig);
-    const { gapRange } = stats.typeBreakdown[0];
-    assert.ok(gapRange, 'expected a gapRange with 63 days of uniform daily alerts');
-    assert.ok(gapRange.low <= gapRange.high, `expected low (${gapRange.low}) <= high (${gapRange.high})`);
-    assert.ok(Math.abs(gapRange.low - DAY_MS) < 1000, `expected low close to 1 day, got ${gapRange.low}`);
-    assert.ok(Math.abs(gapRange.high - DAY_MS) < 1000, `expected high close to 1 day, got ${gapRange.high}`);
+run('the expected number a day is halfway between the last week and the last day', () => {
+    near(airRaid(statsOf(every(3, 32, 20))).expectedToday, 8, 0.2, 'steady rhythm');
+    near(airRaid(statsOf(every(3, 32, 20, NOW - 25 * HOUR_MS))).expectedToday, 3.4, 0.2, 'a silent day after a steady week');
 });
 
 if (process.exitCode) {

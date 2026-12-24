@@ -306,7 +306,7 @@ async function handleRequest(req, res) {
             send(res, { status: 400, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ error: 'uids required' }) });
             return;
         }
-        send(res, { status: 200, headers: { 'Content-Type': 'application/json' }, body: forecast.getForecastsJson(uids) });
+        send(res, { status: 200, headers: { 'Content-Type': 'application/json' }, body: await forecast.getForecastsJson(uids) });
         return;
     }
 
