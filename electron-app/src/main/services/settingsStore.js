@@ -5,6 +5,7 @@ const { getUserDataFile } = require('./appPaths');
 const notifyProfile = require('./notifyProfile');
 const { readJson, writeJson } = require('./safeJson');
 const { logEvent } = require('./logger');
+const { systemLanguage } = require('./systemLanguage');
 
 const defaultSettings = {
     language: 'English',
@@ -42,7 +43,7 @@ function load() {
 
     if (state === 'missing') {
         isFirstRun = true;
-        settings = { ...defaultSettings, updateIntervalMigrated: true };
+        settings = { ...defaultSettings, language: systemLanguage(), updateIntervalMigrated: true };
         save();
         return settings;
     }
@@ -77,7 +78,7 @@ function load() {
         settings.notifyProfile = notifyProfile.normalize(settings.notifyProfile);
         if (state === 'restored') save();
     } catch (err) {
-        settings = { ...defaultSettings, updateIntervalMigrated: true };
+        settings = { ...defaultSettings, language: systemLanguage(), updateIntervalMigrated: true };
         save();
     }
 

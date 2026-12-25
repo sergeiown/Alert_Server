@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE for details.
 
 import { normalizeOblastName, oblastDisplayName } from '../liveMap/regionNameUtils.js';
+import { escapeHtml } from './escapeHtml.js';
 
 const TYPE_ORDER = ['uav', 'fpv', 'uav_recon', 'missile', 'kab', 'mig31k', 'unknown'];
 const TYPE_COLOR = {
@@ -249,7 +250,7 @@ function buildRoutes(data, strings, isEnglish) {
     const body = document.createElement('tbody');
     data.routes.forEach((route) => {
         const row = document.createElement('tr');
-        row.innerHTML = `<td>${regionName(route.from, isEnglish)}</td><td>${regionName(route.to, isEnglish)}</td><td class="numeric">${formatNumber(route.count)}</td><td class="numeric">${route.medianMinutes}</td>`;
+        row.innerHTML = `<td>${escapeHtml(regionName(route.from, isEnglish))}</td><td>${escapeHtml(regionName(route.to, isEnglish))}</td><td class="numeric">${formatNumber(route.count)}</td><td class="numeric">${route.medianMinutes}</td>`;
         body.appendChild(row);
     });
     table.appendChild(body);
@@ -291,7 +292,7 @@ function buildAlertLinks(data, strings, isEnglish) {
         const body = document.createElement('tbody');
         links.byRegion.forEach((entry) => {
             const tr = document.createElement('tr');
-            tr.innerHTML = `<td>${regionName(entry.region, isEnglish)}</td><td class="numeric">${formatNumber(entry.waves)}</td><td class="numeric">${Math.round(entry.share * 100)}%</td><td class="numeric">${entry.medianLeadMinutes === null ? '-' : entry.medianLeadMinutes}</td>`;
+            tr.innerHTML = `<td>${escapeHtml(regionName(entry.region, isEnglish))}</td><td class="numeric">${formatNumber(entry.waves)}</td><td class="numeric">${Math.round(entry.share * 100)}%</td><td class="numeric">${entry.medianLeadMinutes === null ? '-' : entry.medianLeadMinutes}</td>`;
             body.appendChild(tr);
         });
         table.appendChild(body);

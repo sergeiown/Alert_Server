@@ -71,6 +71,15 @@ const sweep = timed('every location selected: a coverage check of every location
 assert.ok(sweep.value >= 80);
 assert.ok(sweep.ms < 1500, `coverage sweep took ${sweep.ms} ms`);
 
+const wide = [...lookup.entries()]
+    .filter(([, info]) => info.type === 'district' || info.type === 'state')
+    .map(([uid, info]) => ({ id: `w-${uid}`, location_uid: uid, location_title: info.name, location_oblast: lookup.get(String(info.stateUid)).name, alert_type: 'air_raid' }));
+const wideSweep = timed('the whole country under alert: every location is checked against every district and oblast', () =>
+    everyUid.filter((uid) => wide.some((alert) => getAlertCoverageUids(alert).includes(String(uid)))).length
+);
+assert.strictEqual(wideSweep.value, everyUid.length);
+assert.ok(wideSweep.ms < 1500, `coverage of the whole country took ${wideSweep.ms} ms`);
+
 const { normalizeSelection } = require(path.join(root, 'src/main/services/selectionNormalizer.js'));
 
 const everything = timed('every location selected: the stored selection collapses to the oblasts', () => normalizeSelection(everyUid));

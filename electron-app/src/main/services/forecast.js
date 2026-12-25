@@ -19,7 +19,11 @@ let lastErrorLoggedAt = 0;
 function weekdayName(weekdayIndex, language) {
     const locale = language === 'English' ? 'en-US' : 'uk-UA';
     const reference = new Date(Date.UTC(2023, 0, 1 + weekdayIndex));
-    return reference.toLocaleDateString(locale, { weekday: 'long', timeZone: 'UTC' });
+    return reference.toLocaleDateString(locale, { weekday: 'long', timeZone: 'UTC' }).replace('\u02bc', "'");
+}
+
+function capitalized(text) {
+    return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function logFetchError(uid, detail) {
@@ -142,6 +146,17 @@ function remainingDayFraction() {
     return Math.max(0, 1 - (hour + minute / 60) / 24);
 }
 
+function describeNextAlert(entry, language) {
+    const probability = t('forecastNextProbability', language).replace('{percent}', formatProbabilityPercent(entry.probabilityToday, language));
+    if (entry.projectedNextMs === null) return probability;
+    if (entry.projectedNextMs > MAX_LISTED_ETA_MS) return `${t('forecastEtaBeyondDay', language)}; ${probability}`;
+
+    const range = entry.gapRange
+        ? ` (${t('forecastRangeLabel', language)} ${formatDuration(entry.gapRange.low, language)} - ${formatDuration(entry.gapRange.high, language)})`
+        : '';
+    return `${t('forecastEtaLabel', language)} ${formatDuration(entry.projectedNextMs, language)}${range}; ${probability}`;
+}
+
 function buildForecastText(stats, language, source, extra = {}) {
     const lines = [];
     const allTime = extra.allTime && extra.allTime.total ? extra.allTime : null;
@@ -186,20 +201,10 @@ function buildForecastText(stats, language, source, extra = {}) {
     }
 
     lines.push('');
-    lines.push(`${t('forecastProbabilityToday', language)} (${weekdayName(stats.todayWeekday, language)}):`);
+    lines.push(`${t('forecastNextHeader', language)}:`);
     const likelyTypes = stats.typeBreakdown.filter((entry) => entry.probabilityToday >= MIN_LISTED_PROBABILITY);
     if (!likelyTypes.length) lines.push(`  - ${t('forecastProbabilityNegligible', language)}`);
-    likelyTypes.forEach((entry) => {
-        const typeName = alertTypeName(entry.type, language);
-        const etaText =
-            entry.projectedNextMs !== null && entry.projectedNextMs <= MAX_LISTED_ETA_MS
-                ? `, ${t('forecastEtaLabel', language)} ${formatDuration(entry.projectedNextMs, language)}`
-                : '';
-        const rangeText = entry.gapRange && entry.projectedNextMs !== null && entry.projectedNextMs <= MAX_LISTED_ETA_MS
-            ? ` (${t('forecastRangeLabel', language)} ${formatDuration(entry.gapRange.low, language)} - ${formatDuration(entry.gapRange.high, language)})`
-            : '';
-        lines.push(`  - ${typeName}: ${t('forecastProbabilityPrefix', language)} ${formatProbabilityPercent(entry.probabilityToday, language)}%${etaText}${rangeText}`);
-    });
+    likelyTypes.forEach((entry) => lines.push(`  - ${capitalized(alertTypeName(entry.type, language))}: ${describeNextAlert(entry, language)}`));
 
     const expectedPerDay = stats.typeBreakdown.reduce((sum, entry) => sum + entry.expectedToday, 0);
     const expectedTotal =

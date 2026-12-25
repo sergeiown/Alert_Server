@@ -7,13 +7,17 @@ const regionsStore = require('./regionsStore');
 const discoveredLocationsStore = require('./discoveredLocationsStore');
 const { logEvent } = require('./logger');
 
+const CITY_UID_OFFSET = 5000;
+
 let staticLookup = null;
 let stateNameToUid = null;
+let placesInside = null;
 
 function buildStaticLookup() {
     const tree = JSON.parse(fs.readFileSync(getResourcePath('data', 'locations.json'), 'utf-8'));
     const lookup = new Map();
     const nameToUid = new Map();
+    const inside = new Map();
 
     tree.states.forEach((state) => {
         nameToUid.set(state.stateName, state.uid);
@@ -23,8 +27,14 @@ function buildStaticLookup() {
             lat: state.stateNameLat,
             stateUid: state.uid,
         });
+        const insideState = [];
+        inside.set(String(state.uid), insideState);
 
         state.districts.forEach((district) => {
+            const insideDistrict = district.communities.flatMap((community) => [String(community.uid), String(community.uid + CITY_UID_OFFSET)]);
+            inside.set(String(district.uid), insideDistrict);
+            insideState.push(String(district.uid), ...insideDistrict);
+
             lookup.set(String(district.uid), {
                 type: 'district',
                 name: district.districtName,
@@ -45,6 +55,7 @@ function buildStaticLookup() {
     });
 
     stateNameToUid = nameToUid;
+    placesInside = inside;
     return lookup;
 }
 
@@ -97,14 +108,25 @@ function getFocusNames(uid) {
     return [uid, ...getAncestorUids(uid)].map((id) => (lookup.get(String(id)) || {}).name).filter(Boolean);
 }
 
+function communityOfCity(cityUid) {
+    const uid = String(Number(cityUid) - CITY_UID_OFFSET);
+    const info = getLocationLookup().get(uid);
+    return info && info.type === 'community' ? uid : null;
+}
+
 function getAlertCoverageUids(alert) {
     const lookup = getLocationLookup();
-    const uids = [String(alert.location_uid)];
-    const info = lookup.get(String(alert.location_uid));
+    const own = communityOfCity(alert.location_uid) || String(alert.location_uid);
+    const uids = [own];
+    const info = lookup.get(own);
+    if (info && info.type === 'community') uids.push(String(Number(own) + CITY_UID_OFFSET));
     if (info && info.districtUid !== undefined) uids.push(String(info.districtUid));
     const oblastUid = stateNameToUid.get(alert.location_oblast);
     if (oblastUid !== undefined) uids.push(String(oblastUid));
-    return uids;
+
+    const separate = new Set((alert.except_uids || []).map(String));
+    const inside = placesInside.get(own) || [];
+    return uids.concat(inside.filter((uid) => !separate.has(uid)));
 }
 
 function discoverUnknownLocations(alerts) {
@@ -112,7 +134,7 @@ function discoverUnknownLocations(alerts) {
 
     alerts.forEach((alert) => {
         const uid = String(alert.location_uid);
-        if (lookup.has(uid)) return;
+        if (lookup.has(uid) || communityOfCity(uid)) return;
 
         const noted = discoveredLocationsStore.noteLocation(uid, {
             title: alert.location_title,
@@ -129,12 +151,23 @@ function discoverUnknownLocations(alerts) {
     });
 }
 
+function joinCitiesWithCommunities(alerts) {
+    const joined = new Map();
+    alerts.forEach((alert) => {
+        const community = communityOfCity(alert.location_uid);
+        const key = `${community || alert.location_uid}:${alert.alert_type}`;
+        if (community && joined.has(key)) return;
+        joined.set(key, community ? { ...alert, location_uid: community } : alert);
+    });
+    return [...joined.values()];
+}
+
 function filterAlerts(alertData) {
     const selectedUids = new Set(regionsStore.getSelectedUids().map(String));
     const lookup = getLocationLookup();
+    const matched = alertData.alerts.filter((alert) => getAlertCoverageUids(alert).some((uid) => selectedUids.has(uid)));
 
-    return alertData.alerts
-        .filter((alert) => getAlertCoverageUids(alert).some((uid) => selectedUids.has(uid)))
+    return joinCitiesWithCommunities(matched)
         .map((alert) => {
             const info = lookup.get(String(alert.location_uid));
             return {

@@ -150,7 +150,7 @@ main > p {
     padding: 0 20px 14px;
 }
 
-#baselineCalibrationNote {
+#forecastMethodNote {
     margin: 0;
     color: var(--muted);
     font-size: 11px;

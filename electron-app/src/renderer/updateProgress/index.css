@@ -34,6 +34,7 @@ body {
 #progressBar {
     width: 100%;
     height: 10px;
+    flex-shrink: 0;
     border-radius: var(--radius-pill);
     overflow: hidden;
     appearance: none;
@@ -48,6 +49,11 @@ body {
 #progressBar::-webkit-progress-value {
     background: var(--accent);
     border-radius: var(--radius-pill);
+}
+
+#failureText {
+    margin: 0;
+    line-height: 1.4;
 }
 
 #percentText {

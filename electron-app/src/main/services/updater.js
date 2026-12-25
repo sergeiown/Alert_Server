@@ -15,7 +15,7 @@ const {
     openUpdateProgressWindow,
     setUpdateProgress,
     setUpdateStatus,
-    closeUpdateProgressWindow,
+    showUpdateFailure,
 } = require('../windows/updateProgressWindow');
 
 autoUpdater.autoDownload = false;
@@ -24,12 +24,43 @@ autoUpdater.autoInstallOnAppQuit = true;
 let updateBusy = false;
 let manualCheck = false;
 let silentInstall = false;
+let confirmedByUser = false;
+let isInstalling = false;
 let promptPostponedSince = null;
 let retryTimer = null;
 
 const RETRY_MS = 15 * 60 * 1000;
 const QUIET_CHECK_MS = 60 * 1000;
 const QUIET_CHECKS_NEEDED = 5;
+
+function getStrings() {
+    return getDictionary(settingsStore.getSettings().language);
+}
+
+function giveUp() {
+    const shouldExplain = confirmedByUser;
+    updateBusy = false;
+    silentInstall = false;
+    confirmedByUser = false;
+    isInstalling = false;
+    clearTemporaryTooltip();
+    if (!shouldExplain) return;
+    const { updateFailedTitle: title, updateFailedBody: body } = getStrings();
+    if (!showUpdateFailure(title, body)) new Notification({ title, body }).show();
+}
+
+async function download() {
+    try {
+        await autoUpdater.downloadUpdate();
+    } catch (err) {
+        giveUp();
+    }
+}
+
+function install(isSilent, isForceRunAfter) {
+    isInstalling = true;
+    autoUpdater.quitAndInstall(isSilent, isForceRunAfter);
+}
 
 autoUpdater.on('checking-for-update', () => {
     logEvent('Checking for updates (GitHub Releases)', 'NETWORK');
@@ -71,7 +102,7 @@ autoUpdater.on('update-available', async (info) => {
     if (mode.kind === 'silent') {
         logEvent(`Update ${info.version} is mandatory and past its grace period - downloading silently`, 'INFO');
         silentInstall = true;
-        autoUpdater.downloadUpdate();
+        download();
         return;
     }
 
@@ -84,8 +115,9 @@ autoUpdater.on('update-available', async (info) => {
 
     if (choice === 'install') {
         logEvent(`Update ${info.version} confirmed - downloading`, 'INFO');
+        confirmedByUser = true;
         openUpdateProgressWindow();
-        autoUpdater.downloadUpdate();
+        download();
     } else {
         logEvent(`Update ${info.version} postponed by user`, 'INFO');
         updateBusy = false;
@@ -94,7 +126,7 @@ autoUpdater.on('update-available', async (info) => {
 
 autoUpdater.on('download-progress', (progress) => {
     setUpdateProgress(progress.percent);
-    setTemporaryTooltip(`Alert Server: завантаження оновлення ${Math.round(progress.percent)}%`);
+    setTemporaryTooltip(getStrings().updateTooltipProgress.replace('{percent}', Math.round(progress.percent)));
 });
 
 autoUpdater.on('update-downloaded', (info) => {
@@ -103,7 +135,7 @@ autoUpdater.on('update-downloaded', (info) => {
         logEvent(`Update ${info.version} downloaded - it will be installed at a quiet moment`, 'INFO');
         new Notification({
             title: 'Alert Server',
-            body: getDictionary(settingsStore.getSettings().language).updateSilentReady.replace('{version}', info.version),
+            body: getStrings().updateSilentReady.replace('{version}', info.version),
         }).show();
         installAtQuietMoment(info.version);
         return;
@@ -111,21 +143,19 @@ autoUpdater.on('update-downloaded', (info) => {
 
     logEvent(`Update ${info.version} downloaded - installing`, 'INFO');
     setUpdateProgress(100);
-    setUpdateStatus('Завантажено, встановлення...');
-    setTemporaryTooltip('Alert Server: оновлення завантажено, встановлення...');
+    const strings = getStrings();
+    setUpdateStatus(strings.updateProgressReady);
+    setTemporaryTooltip(strings.updateTooltipReady);
     new Notification({
         title: 'Alert Server',
-        body: `Оновлення ${info.version} завантажено. Застосунок перезапуститься для встановлення.`,
+        body: strings.updateReadyBody.replace('{version}', info.version),
     }).show();
-    setTimeout(() => autoUpdater.quitAndInstall(), 2000);
+    setTimeout(() => install(false, false), 2000);
 });
 
 autoUpdater.on('error', (err) => {
     logEvent(`Auto-update error (GitHub Releases): ${err.message}`, 'NETWORK');
-    updateBusy = false;
-    silentInstall = false;
-    clearTemporaryTooltip();
-    closeUpdateProgressWindow();
+    if (isInstalling) giveUp();
 });
 
 function installAtQuietMoment(version) {
@@ -137,14 +167,14 @@ function installAtQuietMoment(version) {
         logEvent(`Installing update ${version} silently: no active alert in monitored regions`, 'INFO');
         new Notification({
             title: 'Alert Server',
-            body: getDictionary(settingsStore.getSettings().language).updateSilentInstalling.replace('{version}', version),
+            body: getStrings().updateSilentInstalling.replace('{version}', version),
         }).show();
-        setTimeout(() => autoUpdater.quitAndInstall(true, true), 3000);
+        setTimeout(() => install(true, true), 3000);
     }, QUIET_CHECK_MS);
 }
 
 function checkForUpdates() {
-    autoUpdater.checkForUpdates();
+    autoUpdater.checkForUpdates().catch(() => {});
 }
 
 async function checkForUpdatesNow() {

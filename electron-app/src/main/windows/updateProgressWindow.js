@@ -5,21 +5,20 @@ const path = require('path');
 const { lockSelection } = require('../services/selectionLock');
 const { BrowserWindow } = require('electron');
 
+const PROGRESS_SIZE = { width: 360, height: 240 };
+const FAILURE_SIZE = { width: 380, height: 250 };
+
 let updateProgressWindow = null;
+let pageReady = null;
 
-function openUpdateProgressWindow({ visible = true } = {}) {
-    if (updateProgressWindow) {
-        if (visible) updateProgressWindow.show();
-        return updateProgressWindow;
-    }
+function openUpdateProgressWindow() {
+    if (updateProgressWindow) updateProgressWindow.destroy();
 
-    updateProgressWindow = new BrowserWindow({
-        width: 360,
-        height: 210,
+    const win = new BrowserWindow({
+        ...PROGRESS_SIZE,
         resizable: false,
         alwaysOnTop: true,
-        show: visible,
-        title: 'Alert Server - Update',
+        title: 'Alert Server',
         icon: path.join(__dirname, '..', '..', '..', 'resources', 'icons', 'app-icon-256.png'),
         webPreferences: {
             preload: path.join(__dirname, '..', '..', 'preload', 'updateProgressPreload.js'),
@@ -29,27 +28,37 @@ function openUpdateProgressWindow({ visible = true } = {}) {
         },
     });
 
-    updateProgressWindow.setMenuBarVisibility(false);
-    lockSelection(updateProgressWindow.webContents);
-    updateProgressWindow.loadFile(path.join(__dirname, '..', '..', 'renderer', 'updateProgress', 'index.html'));
+    updateProgressWindow = win;
+    win.setMenuBarVisibility(false);
+    lockSelection(win.webContents);
+    pageReady = win.loadFile(path.join(__dirname, '..', '..', 'renderer', 'updateProgress', 'index.html')).catch(() => {});
 
-    updateProgressWindow.on('closed', () => {
-        updateProgressWindow = null;
+    win.on('closed', () => {
+        if (updateProgressWindow === win) updateProgressWindow = null;
     });
+}
 
-    return updateProgressWindow;
+function send(channel, payload) {
+    const win = updateProgressWindow;
+    if (!win) return;
+    pageReady.then(() => {
+        if (!win.isDestroyed()) win.webContents.send(channel, payload);
+    });
 }
 
 function setUpdateProgress(percent) {
-    if (updateProgressWindow) updateProgressWindow.webContents.send('update:progress', percent);
+    send('update:progress', percent);
 }
 
 function setUpdateStatus(text) {
-    if (updateProgressWindow) updateProgressWindow.webContents.send('update:status', text);
+    send('update:status', text);
 }
 
-function closeUpdateProgressWindow() {
-    if (updateProgressWindow) updateProgressWindow.close();
+function showUpdateFailure(title, body) {
+    if (!updateProgressWindow) return false;
+    updateProgressWindow.setSize(FAILURE_SIZE.width, FAILURE_SIZE.height);
+    send('update:failed', { title, body });
+    return true;
 }
 
-module.exports = { openUpdateProgressWindow, setUpdateProgress, setUpdateStatus, closeUpdateProgressWindow };
+module.exports = { openUpdateProgressWindow, setUpdateProgress, setUpdateStatus, showUpdateFailure };

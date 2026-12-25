@@ -2,11 +2,12 @@
 // Licensed under the MIT License. See LICENSE for details.
 
 const path = require('path');
-const { app, BrowserWindow, WebContentsView, nativeTheme } = require('electron');
+const { app, BrowserWindow, WebContentsView, nativeTheme, screen } = require('electron');
 const settingsStore = require('../services/settingsStore');
 const { logEvent } = require('../services/logger');
 const { getResourcePath } = require('../services/appPaths');
 const { lockSelection } = require('../services/selectionLock');
+const { keepOnScreen } = require('./windowBounds');
 
 const HEADER_HEIGHT = 100;
 const HISTORY_LIMIT = 30;
@@ -211,13 +212,17 @@ function applyThemeChange() {
     });
 }
 
+function openingBounds() {
+    if (!rememberedBounds) return { width: 1360, height: 880 };
+    const workAreas = screen.getAllDisplays().map((display) => display.workArea);
+    return keepOnScreen(rememberedBounds, workAreas, screen.getDisplayMatching(rememberedBounds).workArea);
+}
+
 function createHubWindow() {
     if (appliedDark === null) nativeTheme.on('updated', applyThemeChange);
     appliedDark = nativeTheme.shouldUseDarkColors;
     hubWindow = new BrowserWindow({
-        width: rememberedBounds ? rememberedBounds.width : 1360,
-        height: rememberedBounds ? rememberedBounds.height : 880,
-        ...(rememberedBounds ? { x: rememberedBounds.x, y: rememberedBounds.y } : {}),
+        ...openingBounds(),
         minWidth: 1000,
         minHeight: 680,
         show: false,

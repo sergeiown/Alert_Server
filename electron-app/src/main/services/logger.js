@@ -9,7 +9,7 @@ const { transliterate } = require('./transliterate');
 const LOG_FILE = 'alert_server_log.csv';
 const OLD_LOG_FILES = ['event.csv', 'event.log'];
 const MAX_SIZE_BYTES = 1024 * 1024;
-const LINES_TO_DROP = 100;
+const DROPPED_SHARE = 0.25;
 
 const LOG_LEVELS = ['INFO', 'WARNING', 'ERROR', 'NETWORK', 'ALERT'];
 
@@ -52,7 +52,8 @@ function truncateIfNeeded(filePath) {
     const content = fs.readFileSync(filePath, 'utf-8');
     const lines = content.split(/\r\n|\n|\r/).filter((line) => line.length > 0);
     const preambleLines = lines.slice(0, 2);
-    const remaining = lines.slice(2).slice(LINES_TO_DROP);
+    const events = lines.slice(2);
+    const remaining = events.slice(Math.ceil(events.length * DROPPED_SHARE));
 
     fs.writeFileSync(filePath, [...preambleLines, ...remaining].join(os.EOL) + os.EOL, 'utf-8');
 }
@@ -65,9 +66,14 @@ function isoTime(date) {
     return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}:${String(date.getSeconds()).padStart(2, '0')}`;
 }
 
+let isPrepared = false;
+
 function logEvent(message, level = 'INFO') {
     const filePath = getUserDataFile(LOG_FILE);
-    initializeLogFile();
+    if (!isPrepared || !fs.existsSync(filePath)) {
+        initializeLogFile();
+        isPrepared = true;
+    }
     truncateIfNeeded(filePath);
 
     const now = new Date();

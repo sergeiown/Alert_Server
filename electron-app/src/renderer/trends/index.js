@@ -4,6 +4,7 @@
 import { normalizeOblastName, oblastDisplayName, normalizeRaionName, raionDisplayName } from '../liveMap/regionNameUtils.js';
 import { transliterate } from '../liveMap/transliterate.js';
 import { buildThreatsTab } from './threats.js';
+import { escapeHtml } from './escapeHtml.js';
 
 const KYIV_RAW_NAME = 'м. Київ';
 
@@ -159,10 +160,6 @@ function niceScale(maxValue, tickCount = 4) {
 
 function compactNumber(value, isEnglish) {
     return new Intl.NumberFormat(isEnglish ? 'en-US' : 'uk-UA', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
-}
-
-function escapeHtml(text) {
-    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function buildChartFrame({ scale, plotHeight, plotWidth, isEnglish, scrollToEnd, draw }) {
@@ -471,7 +468,7 @@ function buildCountTable(entries, titleKey, columnKey, strings, emptyKey) {
     const tbody = document.createElement('tbody');
     entries.forEach(({ label, count }) => {
         const tr = document.createElement('tr');
-        tr.innerHTML = `<td>${label}</td><td class="numeric">${formatNumber(count)}</td>`;
+        tr.innerHTML = `<td>${escapeHtml(label)}</td><td class="numeric">${formatNumber(count)}</td>`;
         tbody.appendChild(tr);
     });
     table.appendChild(tbody);

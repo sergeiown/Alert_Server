@@ -71,7 +71,7 @@ In other words, the forecast knows rather well how restless a place is, and a li
 
 1. **The Forecast window**, one card per region:
    - *Probability* is the chance of at least one alert within the next 3 hours. Not for the whole day, because for a busy region "today" is always 100%, which is true and useless.
-   - *In about* is the median from the previous section, and *typically* is the range around it: in a quarter of the cases the alert comes before it, in a quarter after it. The range is wide because reality is.
+   - *In about* is the median from the previous section, and *typically* is the range around it: in a quarter of the cases the alert comes before it, in a quarter after it. The range is wide because reality is. When the median is more than a day away, the text says just that instead of pretending to be precise.
    - *Estimated number of alerts today* is what has already been recorded, plus the rest of the day at a pace halfway between the last week and the last 24 hours.
    - The most common time and weekday, the intervals and the counters describe the past and do not affect the forecast.
    - Cards go from the soonest expected alert to the furthest, active alerts always on top. If you track both a region and one of its districts, the list shows only the region. While an alert is active, the card shows when it started, how long it has lasted and how long such alerts usually last.

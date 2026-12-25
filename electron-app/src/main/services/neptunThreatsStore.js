@@ -13,6 +13,7 @@ const STREAM_URL = 'wss://neptun.in.ua/api/v1/stream';
 const RECONNECT_DELAY_MS = 5000;
 const MAX_RECONNECT_DELAY_MS = 60000;
 const PROXY_RETRY_AFTER_MS = 10 * 60 * 1000;
+const FAILURES_BEFORE_DIRECT = 3;
 const HEARTBEAT_TIMEOUT_MS = 120000;
 const SNAPSHOT_REFRESH_MS = 60000;
 const PUBLISH_DEBOUNCE_MS = 500;
@@ -222,12 +223,13 @@ function connect() {
     });
 
     ws.addEventListener('close', (event) => {
-        if (heartbeatTimer) clearTimeout(heartbeatTimer);
         if (socket !== ws) return;
+        if (heartbeatTimer) clearTimeout(heartbeatTimer);
         outage.fail(`Neptun threats connection closed (code ${event.code}${event.reason ? `: ${event.reason}` : ''}) - reconnecting`);
-        if (viaProxy && !gotMessage) {
+        if (viaProxy && !gotMessage && reconnectAttempts + 1 >= FAILURES_BEFORE_DIRECT) {
             useProxy = false;
             directSince = Date.now();
+            reconnectAttempts = 0;
             outage.fail('Neptun threats: stream unavailable - switching connection');
         }
         startFallbackPolling();
@@ -241,4 +243,9 @@ function startNeptunThreatsTracking() {
     connect();
 }
 
-module.exports = { startNeptunThreatsTracking, getLatestThreats };
+function reconnectNeptunThreats() {
+    reconnectAttempts = 0;
+    connect();
+}
+
+module.exports = { startNeptunThreatsTracking, reconnectNeptunThreats, getLatestThreats };

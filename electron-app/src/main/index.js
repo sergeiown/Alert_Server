@@ -33,7 +33,7 @@ const { notifyDataAvailability } = require('./services/notifier');
 const { startForecastWatcher } = require('./services/forecastWatcher');
 const { startOccupiedTerritoryRefresh } = require('./services/occupiedTerritoryStore');
 const { startWeaponStatsRefresh } = require('./services/weaponStatsStore');
-const { startNeptunThreatsTracking } = require('./services/neptunThreatsStore');
+const { startNeptunThreatsTracking, reconnectNeptunThreats } = require('./services/neptunThreatsStore');
 const { startKyivTracksTracking } = require('./services/kyivTracksStore');
 const { startServerNotices } = require('./services/serverNotice');
 const { installHandlers } = require('./services/crashRestart');
@@ -176,8 +176,12 @@ app.whenReady().then(() => {
 
     const { alertProxyClientKey } = loadLocalConfig();
     const alertSources = startAlertSourceManager(alertProxyClientKey, onAlertsUpdated);
-    powerMonitor.on('resume', () => alertSources.reconnect());
-    onNetworkRestored = () => alertSources.reconnect();
+    const reconnectAll = () => {
+        alertSources.reconnect();
+        reconnectNeptunThreats();
+    };
+    powerMonitor.on('resume', reconnectAll);
+    onNetworkRestored = reconnectAll;
 });
 
 app.on('window-all-closed', () => {});

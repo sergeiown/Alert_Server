@@ -1,8 +1,6 @@
 // Copyright (c) 2024-2026 Serhii I. Myshko
 // Licensed under the MIT License. See LICENSE for details.
 
-const fs = require('fs');
-const { getUserDataFile } = require('./appPaths');
 const { logEvent } = require('./logger');
 const { createOutageLog } = require('./outageLog');
 const { setLatestAlertData, getLatestAlertData } = require('./activeAlertData');
@@ -14,11 +12,6 @@ const MAX_RECONNECT_DELAY_MS = 60000;
 const HEARTBEAT_TIMEOUT_MS = 2 * 60 * 1000;
 const FALLBACK_POLL_INTERVAL_MS = 15000;
 const FALLBACK_POLL_TIMEOUT_MS = 6000;
-
-function persistData(data) {
-    setLatestAlertData(data);
-    fs.writeFileSync(getUserDataFile('alert_received.json'), JSON.stringify(data, null, 2), 'utf-8');
-}
 
 function startProxyStream({ label, wsPath, pollUrl, clientKey, onUpdate, onHealthChange, hooks = {} }) {
     const wsUrl = `${PROXY_WS_URL}${wsPath}`;
@@ -42,7 +35,7 @@ function startProxyStream({ label, wsPath, pollUrl, clientKey, onUpdate, onHealt
     function deliver(data, meta) {
         if (hooks.onData) hooks.onData(data);
         if (hooks.accept && !hooks.accept(data)) return;
-        persistData(data);
+        setLatestAlertData(data);
         onUpdate(data, meta);
     }
 
@@ -140,8 +133,8 @@ function startProxyStream({ label, wsPath, pollUrl, clientKey, onUpdate, onHealt
         });
 
         ws.addEventListener('close', (event) => {
-            if (heartbeatTimer) clearTimeout(heartbeatTimer);
             if (stopped || socket !== ws) return;
+            if (heartbeatTimer) clearTimeout(heartbeatTimer);
             outage.fail(`${label} connection closed (code ${event.code}${event.reason ? `: ${event.reason}` : ''}) - reconnecting`);
             startFallbackPolling();
             scheduleReconnect();

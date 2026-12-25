@@ -8,4 +8,5 @@ contextBridge.exposeInMainWorld('alertServerUpdate', {
     getIcon: () => ipcRenderer.invoke('system:getAboutIcon'),
     onProgress: (callback) => ipcRenderer.on('update:progress', (event, percent) => callback(percent)),
     onStatus: (callback) => ipcRenderer.on('update:status', (event, text) => callback(text)),
+    onFailed: (callback) => ipcRenderer.on('update:failed', (event, message) => callback(message)),
 });

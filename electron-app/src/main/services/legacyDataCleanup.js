@@ -5,7 +5,7 @@ const fs = require('fs');
 const { getUserDataFile } = require('./appPaths');
 const { logEvent } = require('./logger');
 
-const LEGACY_FILES = ['forecast_history.json', 'historical_backfill_state.json', 'daily_peak_state.json', 'daily_alert_stats.json'];
+const LEGACY_FILES = ['forecast_history.json', 'historical_backfill_state.json', 'daily_peak_state.json', 'daily_alert_stats.json', 'alert_received.json'];
 
 function removeLegacyLocalData() {
     LEGACY_FILES.forEach((name) => {
