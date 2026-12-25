@@ -399,6 +399,9 @@ async function run() {
     reset();
     const bareAlert = (uid) => ({ ...alertAt(null, []), id: `m-${uid}-air_raid`, location_uid: uid, location_title: 'Вишгородський район', location_lat: 'Vyshhorodskyi District' });
     const waitPoll = () => new Promise((resolve) => setTimeout(resolve, 450));
+    const until = async (condition, attempts = 150) => {
+        for (let i = 0; i < attempts && !condition(); i++) await new Promise((resolve) => setTimeout(resolve, 20));
+    };
 
     const early = bareAlert(200);
     notifier.processAlerts([early], [early]);
@@ -465,7 +468,7 @@ async function run() {
         assert.strictEqual(starts.length, 3);
         assert.ok(captured.sounds.length >= 3 && captured.sounds.every((name) => name === 'alert'));
     });
-    await new Promise((resolve) => setTimeout(resolve, 250));
+    await until(() => captured.notifications.some((entry) => /Ще тривог/.test(entry.toastXml)) && captured.sounds.length >= 4);
     check('throttle: the overflow arrives as one digest with locations and the highest level', () => {
         const digests = captured.notifications.filter((entry) => /Ще тривог: 5/.test(entry.toastXml));
         assert.strictEqual(digests.length, 1);

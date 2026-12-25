@@ -130,7 +130,7 @@ function getGeometry() {
     if (geometry === null) {
         geometry = {
             ...loadRendererModule('raionBorders.js', ['RAION_BORDERS']),
-            ...loadRendererModule('ukraineProjection.js', ['ringToSvgPath']),
+            ...loadRendererModule('ukraineProjection.js', ['shapeToSvgPath']),
             ...loadRendererModule('raionNames.js', ['normalizeRaionName']),
         };
     }
@@ -138,14 +138,14 @@ function getGeometry() {
 }
 
 function resolveSelection(regions) {
-    const { RAION_BORDERS, ringToSvgPath, normalizeRaionName } = getGeometry();
+    const { RAION_BORDERS, shapeToSvgPath, normalizeRaionName } = getGeometry();
     const isoCodes = new Set();
     const raionPaths = new Set();
 
     regions.forEach((region) => {
         const entry = typeof region === 'object' ? region : { stateUid: region };
-        const ring = entry.districtName ? RAION_BORDERS[normalizeRaionName(entry.districtName)] : null;
-        if (ring) raionPaths.add(ringToSvgPath(ring));
+        const border = entry.districtName ? RAION_BORDERS[normalizeRaionName(entry.districtName)] : null;
+        if (border) raionPaths.add(shapeToSvgPath(border));
         else (REGION_TO_ISO[entry.stateUid] || []).forEach((iso) => isoCodes.add(iso));
     });
 

@@ -12,7 +12,7 @@ const { t } = require('../../i18n/i18n');
 
 const FIRST_CHECK_MS = 90 * 1000;
 const CHECK_EVERY_MS = 60 * 60 * 1000;
-const RETRY_DURING_ALERT_MS = 10 * 60 * 1000;
+const RETRY_WHEN_BUSY_MS = 10 * 60 * 1000;
 const RETRY_AFTER_FAILURE_MS = 5 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 8000;
 const SEEN_FILE = 'server_notices_seen.json';
@@ -83,13 +83,18 @@ function schedule(ms, atStartup = false) {
     if (typeof timer.unref === 'function') timer.unref();
 }
 
+function isBadMoment(atStartup) {
+    const choosingRegions = require('../windows/hubWindow').currentState().view === 'firstRun';
+    return choosingRegions || (!atStartup && require('./notifier').getActiveCount() > 0);
+}
+
 async function check(atStartup = false) {
     let next = CHECK_EVERY_MS;
     try {
         const notice = await fetchNotice();
         if (notice && !showing && !readSeen().includes(notice.id)) {
-            if (!atStartup && require('./notifier').getActiveCount() > 0) {
-                next = RETRY_DURING_ALERT_MS;
+            if (isBadMoment(atStartup)) {
+                next = RETRY_WHEN_BUSY_MS;
             } else {
                 showing = true;
                 show(notice).finally(() => {

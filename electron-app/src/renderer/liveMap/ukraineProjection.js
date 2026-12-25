@@ -15,4 +15,8 @@ function ringToSvgPath(ring) {
     return `M${ring.map((point) => projectToSvg(point).map((value) => value.toFixed(1)).join(',')).join('L')}Z`;
 }
 
-export { projectToSvg, ringToSvgPath };
+function shapeToSvgPath(shape) {
+    return typeof shape[0][0] === 'number' ? ringToSvgPath(shape) : shape.map(shapeToSvgPath).join('');
+}
+
+export { projectToSvg, shapeToSvgPath };

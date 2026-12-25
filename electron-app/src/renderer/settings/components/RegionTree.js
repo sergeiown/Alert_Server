@@ -48,6 +48,16 @@ export function countSelectedRegions(tree, selectedUids) {
     return tree.states.reduce((sum, state) => sum + countSelected(state, 'state', selectedSet), 0);
 }
 
+export function listRegionNames(tree, language) {
+    const names = new Map();
+    const visit = (node, type) => {
+        names.set(node.uid, nodeName(node, type, language));
+        nodeChildren(node, type).forEach((child) => visit(child, childType(type)));
+    };
+    tree.states.forEach((state) => visit(state, 'state'));
+    return names;
+}
+
 export function createRegionTree(container, tree, initialSelectedUids, language, onToggle) {
     const selectedSet = new Set(initialSelectedUids);
     const wrapperByUid = new Map();
@@ -89,13 +99,15 @@ export function createRegionTree(container, tree, initialSelectedUids, language,
 
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
+        checkbox.id = `region-${node.uid}`;
         const covered = isCovered(node.uid);
         checkbox.checked = selectedSet.has(node.uid) || covered;
         checkbox.disabled = covered;
         checkbox.addEventListener('change', () => handleToggle(node.uid, checkbox));
         row.appendChild(checkbox);
 
-        const label = document.createElement('span');
+        const label = document.createElement('label');
+        label.htmlFor = checkbox.id;
         label.textContent = nodeName(node, type, language);
         row.appendChild(label);
 

@@ -99,6 +99,8 @@ Its source lives in [web-map/](web-map/) and reuses the desktop app's map code.
 
 Download the latest `Alert Server Setup x.x.x.exe` from [Releases](https://github.com/sergeiown/Alert_Server/releases) and run it. It is a standard per-user installer: no administrator rights, a Start Menu shortcut and an uninstaller included.
 
+The first start opens a single page: your regions, the alert sound and autostart. Skip it and nothing breaks - the app keeps an eye on Kyiv until you tell it otherwise.
+
 After that, updates take care of themselves. The app checks for a new version after launch and then every hour (adjustable in Settings), shows what changed and asks whether to update now or later, and never interrupts you while an alert is active in one of your regions. Now and then an update is marked as mandatory, for example when the server depends on it. Alerts keep working throughout.
 
 ## Data sources & credits

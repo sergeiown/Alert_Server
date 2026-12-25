@@ -32,6 +32,7 @@ let statusView = 'status';
 let shownSceneKey = null;
 
 const TILE_CAPTION_KEYS = {
+    firstRun: 'firstRunTitle',
     status: 'menuStatus',
     liveMap: 'menuLiveMap',
     forecast: 'menuForecast',

@@ -2,7 +2,7 @@
 // Licensed under the MIT License. See LICENSE for details.
 
 import { RAION_BORDERS } from '../../liveMap/raionBorders.js';
-import { ringToSvgPath } from '../../liveMap/ukraineProjection.js';
+import { shapeToSvgPath } from '../../liveMap/ukraineProjection.js';
 import { normalizeRaionName } from '../../liveMap/raionNames.js';
 
 const REGION_TO_ISO = {
@@ -57,7 +57,6 @@ export function createUkraineMap(container, svgText, tree, initialSelectedUids, 
     const nameByUid = new Map();
     tree.states.forEach((state) => nameByUid.set(state.uid, { name: state.stateName, lat: state.stateNameLat }));
 
-    let currentLanguage = language;
     const selectedSet = new Set(initialSelectedUids);
     const pathsByUid = new Map();
 
@@ -76,10 +75,10 @@ export function createUkraineMap(container, svgText, tree, initialSelectedUids, 
             state.districts.forEach((district) => {
                 childrenByDistrict.set(district.uid, district.communities.map((community) => community.uid));
                 district.communities.forEach((community) => districtByChild.set(community.uid, district.uid));
-                const ring = RAION_BORDERS[normalizeRaionName(district.districtName)];
-                if (!ring) return;
+                const border = RAION_BORDERS[normalizeRaionName(district.districtName)];
+                if (!border) return;
                 const shape = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-                shape.setAttribute('d', ringToSvgPath(ring));
+                shape.setAttribute('d', shapeToSvgPath(border));
                 shape.setAttribute('class', 'raion-shape');
                 group.appendChild(shape);
                 raionShapes.set(district.uid, shape);
@@ -103,7 +102,7 @@ export function createUkraineMap(container, svgText, tree, initialSelectedUids, 
     function regionName(uid) {
         const info = nameByUid.get(uid);
         if (!info) return String(uid);
-        return currentLanguage === 'English' ? info.lat : info.name;
+        return language === 'English' ? info.lat : info.name;
     }
 
     function applyLabel(path, uid) {
@@ -131,11 +130,6 @@ export function createUkraineMap(container, svgText, tree, initialSelectedUids, 
         paths.forEach((path) => path.classList.toggle('hovered', isHovered));
     }
 
-    function setLanguage(newLanguage) {
-        currentLanguage = newLanguage;
-        pathsByUid.forEach((paths, uid) => paths.forEach((path) => applyLabel(path, uid)));
-    }
-
     if (svg) {
         isoToUid.forEach((uid, iso) => {
             const path = svg.querySelector(`#${iso}`);
@@ -156,5 +150,5 @@ export function createUkraineMap(container, svgText, tree, initialSelectedUids, 
         });
     }
 
-    return { setSelected, setLanguage };
+    return { setSelected };
 }

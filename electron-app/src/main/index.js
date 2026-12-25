@@ -4,6 +4,7 @@
 const { app, nativeTheme, Notification, powerMonitor } = require('electron');
 const { registerSettingsIpc } = require('./ipc/settingsIpc');
 const { registerRegionsIpc } = require('./ipc/regionsIpc');
+const { registerFirstRunIpc } = require('./ipc/firstRunIpc');
 const { registerSystemIpc } = require('./ipc/systemIpc');
 const { registerForecastIpc } = require('./ipc/forecastIpc');
 const { registerStatusIpc } = require('./ipc/statusIpc');
@@ -16,6 +17,7 @@ const { registerDialogIpc } = require('./ipc/dialogIpc');
 const { importLegacyConfig } = require('./migration/importLegacyConfig');
 const settingsStore = require('./services/settingsStore');
 const regionsStore = require('./services/regionsStore');
+const firstRun = require('./services/firstRun');
 const { logEvent } = require('./services/logger');
 const { t } = require('../i18n/i18n');
 const { startAlertSourceManager } = require('./services/alertSourceManager');
@@ -49,7 +51,8 @@ if (!app.requestSingleInstanceLock()) {
     app.exit(0);
 }
 
-app.on('second-instance', () => {
+app.on('second-instance', (event, argv) => {
+    firstRun.repeatIfAsked(argv);
     const { language } = settingsStore.getSettings();
     new Notification({
         title: t('notificationStartTitle', language),
@@ -99,12 +102,15 @@ app.whenReady().then(() => {
         logEvent('First run: enabled run at Windows startup by default', 'INFO');
     }
 
+    firstRun.repeatIfAsked(process.argv);
+
     nativeTheme.themeSource = settingsStore.getSettings().theme;
 
     registerSettingsIpc();
     require('./services/soundEngine').warmUp();
     if (settingsStore.getSettings().duckOtherSounds) require('./services/audioDucking').warmUp();
     registerRegionsIpc();
+    registerFirstRunIpc();
     registerSystemIpc();
     registerForecastIpc();
     registerStatusIpc();
@@ -117,9 +123,7 @@ app.whenReady().then(() => {
 
     createTray();
     warnAboutLostRegions();
-    const openSettingsArg = process.argv.find((arg) => arg.startsWith('--open-settings'));
-    if (openSettingsArg) openSettingsAt(openSettingsArg.split('=')[1] || null);
-    else if (settingsStore.getSettings().showHubOnStartup) showHub('home');
+    if (settingsStore.getSettings().showHubOnStartup || firstRun.isPending()) showHub('home');
     delayedCheckForUpdates();
     startOccupiedTerritoryRefresh();
     startWeaponStatsRefresh();

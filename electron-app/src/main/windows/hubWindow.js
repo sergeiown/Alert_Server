@@ -7,6 +7,7 @@ const settingsStore = require('../services/settingsStore');
 const { logEvent } = require('../services/logger');
 const { getResourcePath } = require('../services/appPaths');
 const { lockSelection } = require('../services/selectionLock');
+const firstRun = require('../services/firstRun');
 const { keepOnScreen } = require('./windowBounds');
 
 const HEADER_HEIGHT = 100;
@@ -16,6 +17,7 @@ const preloadDir = path.join(__dirname, '..', '..', 'preload');
 const rendererDir = path.join(__dirname, '..', '..', 'renderer');
 
 const VIEWS = {
+    firstRun: { preload: 'firstRunPreload.js', page: 'firstRun' },
     status: { preload: 'statusPreload.js', page: 'status' },
     liveMap: { preload: 'liveMapPreload.js', page: 'liveMap' },
     forecast: { preload: 'forecastPreload.js', page: 'forecast' },
@@ -151,11 +153,15 @@ function applyCurrentView() {
     if (currentView !== 'home' && views.has(currentView)) views.get(currentView).webContents.focus();
 }
 
-function navigate(name, { record = true } = {}) {
-    if (name !== 'home' && !VIEWS[name]) return;
+function navigate(requested, { record = true } = {}) {
+    if (requested !== 'home' && !VIEWS[requested]) return;
     if (!hubWindow || hubWindow.isDestroyed()) return;
 
-    if (record && currentView !== name) {
+    const { view: name, finished } = firstRun.route(requested, currentView);
+    if (finished) firstRun.finish();
+    if (finished || name === 'firstRun') {
+        history.length = 0;
+    } else if (record && currentView !== name) {
         history.push(currentView);
         if (history.length > HISTORY_LIMIT) history.shift();
     }
@@ -291,7 +297,16 @@ function openSettingsAt(section) {
     return showHub('settings');
 }
 
-function showHub(view = null) {
+function reloadForLanguage() {
+    if (!hubWindow || hubWindow.isDestroyed()) return;
+    hubWindow.webContents.reload();
+    if (currentView === 'settings') pendingSettingsSection = 'general';
+    [...views.keys()].forEach(destroyView);
+    applyCurrentView();
+}
+
+function showHub(requested = null) {
+    const view = requested === 'home' && firstRun.isPending() ? 'firstRun' : requested;
     const isNewWindow = !hubWindow || hubWindow.isDestroyed();
     if (isNewWindow) {
         createHubWindow();
@@ -351,4 +366,5 @@ module.exports = {
     minimizeHub,
     toggleMaximizeHub,
     openSettingsAt,
+    reloadForLanguage,
 };

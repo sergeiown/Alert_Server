@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8" />
+    <meta
+        http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none';"
+    />
+    <title>Alert Server</title>
+    <link rel="stylesheet" href="../shared/fonts/fonts.css" />
+    <link rel="stylesheet" href="../shared/ui.css" />
+    <link rel="stylesheet" href="../settings/controls.css" />
+    <link rel="stylesheet" href="index.css" />
+</head>
+<body>
+    <div id="layout">
+        <p id="intro" data-text="firstRunIntro"></p>
+        <div id="language" class="segments" role="group">
+            <button type="button" data-value="Ukrainian" lang="uk">Українська</button>
+            <button type="button" data-value="English" lang="en">English</button>
+        </div>
+        <main id="regions" class="ui-card">
+            <header class="card-head">
+                <span class="card-icon" data-icon="regions"></span>
+                <div>
+                    <h2 data-text="firstRunRegionsTitle"></h2>
+                    <p data-text="firstRunRegionsHint"></p>
+                </div>
+            </header>
+            <div id="map">
+                <div id="map-container"></div>
+                <span id="mapName" aria-hidden="true"></span>
+            </div>
+            <div id="list">
+                <div id="searchField">
+                    <input id="search" class="ui-input" type="text" autocomplete="off" />
+                    <button id="searchClear" type="button" hidden>
+                        <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 2.5L9.5 9.5M9.5 2.5L2.5 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+                    </button>
+                </div>
+                <div id="tree"></div>
+            </div>
+            <div id="chosen" class="ui-scroll" aria-live="polite"></div>
+        </main>
+        <aside id="side" class="ui-scroll">
+            <section class="ui-card">
+                <header class="card-head">
+                    <span class="card-icon" data-icon="sound"></span>
+                    <h2 data-text="firstRunSoundTitle"></h2>
+                </header>
+                <div id="soundMode" class="segments" role="group">
+                    <button type="button" data-value="siren" data-text="alertSoundModeSiren"></button>
+                    <button type="button" data-value="voice" data-text="alertSoundModeVoice"></button>
+                    <button type="button" data-value="none" data-text="alertSoundModeNone"></button>
+                </div>
+                <label id="volumeRow" for="volume">
+                    <span data-text="alertSoundVolumeLabel"></span>
+                    <output id="volumeValue"></output>
+                    <input type="range" id="volume" min="10" max="100" step="5" />
+                </label>
+                <button type="button" id="soundTest" class="ui-button sound-test"></button>
+            </section>
+            <section class="ui-card">
+                <header class="card-head">
+                    <span class="card-icon" data-icon="status"></span>
+                    <h2 data-text="firstRunBackgroundTitle"></h2>
+                </header>
+                <label id="startupRow"><input type="checkbox" id="runAtStartup" /> <span data-text="runAtStartupLabel"></span></label>
+                <p data-text="firstRunBackgroundHint"></p>
+            </section>
+            <footer>
+                <p data-text="firstRunLaterHint"></p>
+                <button id="done" class="ui-button primary" type="button" data-text="firstRunDone"></button>
+            </footer>
+        </aside>
+    </div>
+    <script type="module" src="index.js"></script>
+    <script type="module" src="../shared/connectionBannerInit.js"></script>
+</body>
+</html>

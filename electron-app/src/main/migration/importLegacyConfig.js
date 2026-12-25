@@ -50,4 +50,4 @@ function importLegacyConfig(oldDir, { settingsStore, regionsStore }) {
     return { imported: true, count: uids.length };
 }
 
-module.exports = { importLegacyConfig, collectSelectedUids };
+module.exports = { importLegacyConfig, collectSelectedUids, DEFAULT_FRESH_INSTALL_UID };

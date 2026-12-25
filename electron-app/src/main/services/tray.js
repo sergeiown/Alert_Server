@@ -27,6 +27,7 @@ const SHAKE_INTERVAL_MS = 90;
 
 let trayInstance = null;
 let lastActiveCount = 0;
+let lastTotalCount = 0;
 let animationTimer = null;
 let alertLoopActive = false;
 let tooltipOverride = null;
@@ -144,9 +145,7 @@ function setNoDataState(active) {
     stopAlertLoop();
     if (active) {
         trayInstance.setImage(loadIcon(noDataIconFile()));
-        const { language } = settingsStore.getSettings();
-        const text = t('trayNoDataTooltip', language);
-        trayInstance.setToolTip(text);
+        trayInstance.setToolTip(tooltipText());
         return;
     }
     trayInstance.setImage(loadIcon(staticIconFile(null)));
@@ -220,13 +219,48 @@ function clearTemporaryTooltip() {
     tooltipOverride = null;
 }
 
+function tooltipText() {
+    const { language } = settingsStore.getSettings();
+    if (noDataActive) return t('trayNoDataTooltip', language);
+
+    const lines = [];
+    if (lastActiveCount > 0) {
+        lines.push(`${t('trayActiveTooltip', language)}: ${lastActiveCount}`);
+    } else {
+        const [upcoming] = getUpcomingPredictions(language, 1);
+        if (upcoming) {
+            const etaText = formatDuration(Math.max(0, upcoming.predictedAt - Date.now()), language);
+            lines.push(`${t('forecastUpcoming', language)}: ${upcoming.name} ${t('forecastEtaLabel', language)} ${etaText}`);
+        } else {
+            lines.push(t('trayDefaultTooltip', language));
+        }
+    }
+    if (massAttackActive) {
+        lines.push(`${t('trayMassAttackTooltip', language)}: ${lastTotalCount}`);
+    }
+    if (getAlertSourcesStatus().degraded) {
+        lines.push(t('trayDegradedTooltip', language));
+    }
+    return lines.join('\n');
+}
+
+function refreshTooltip() {
+    if (!tooltipOverride) trayInstance.setToolTip(tooltipText());
+}
+
+function refreshTrayLanguage() {
+    if (!trayInstance) return;
+    trayInstance.setContextMenu(buildMenu(settingsStore.getSettings().language));
+    refreshTooltip();
+}
+
 function updateTrayState(activeCount, totalCount, level) {
     if (!trayInstance) return;
     if (noDataActive) return;
 
     const wasIdle = lastActiveCount === 0;
     lastActiveCount = activeCount;
-    const { language } = settingsStore.getSettings();
+    lastTotalCount = totalCount;
     massAttackActive = totalCount >= MASS_ATTACK_THRESHOLD;
     const previousLevelKey = alertLevelKey;
     alertLevelKey = levelKeyFor(activeCount, level);
@@ -240,27 +274,7 @@ function updateTrayState(activeCount, totalCount, level) {
         playIdlePulse();
     }
 
-    if (tooltipOverride) return;
-
-    const lines = [];
-    if (activeCount > 0) {
-        lines.push(`${t('trayActiveTooltip', language)}: ${activeCount}`);
-    } else {
-        const [upcoming] = getUpcomingPredictions(language, 1);
-        if (upcoming) {
-            const etaText = formatDuration(Math.max(0, upcoming.predictedAt - Date.now()), language);
-            lines.push(`${t('forecastUpcoming', language)}: ${upcoming.name} ${t('forecastEtaLabel', language)} ${etaText}`);
-        } else {
-            lines.push(t('trayDefaultTooltip', language));
-        }
-    }
-    if (massAttackActive) {
-        lines.push(`${t('trayMassAttackTooltip', language)}: ${totalCount}`);
-    }
-    if (getAlertSourcesStatus().degraded) {
-        lines.push(t('trayDegradedTooltip', language));
-    }
-    trayInstance.setToolTip(lines.join('\n'));
+    refreshTooltip();
 }
 
-module.exports = { createTray, updateTrayState, setNoDataState, setTemporaryTooltip, clearTemporaryTooltip, buildMenu };
+module.exports = { createTray, updateTrayState, setNoDataState, setTemporaryTooltip, clearTemporaryTooltip, buildMenu, refreshTrayLanguage };

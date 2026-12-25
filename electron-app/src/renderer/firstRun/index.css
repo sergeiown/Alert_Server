@@ -1,0 +1,265 @@
+body {
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+}
+
+#layout {
+    width: 100%;
+    height: 100%;
+    max-width: 1480px;
+    max-height: 920px;
+    min-height: 0;
+    padding: 16px 20px 20px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 304px;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 14px 16px;
+}
+
+#intro {
+    margin: 0;
+    align-self: center;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-strong);
+}
+
+.segments {
+    display: flex;
+    border: 1px solid var(--button-border);
+    border-radius: var(--radius-pill);
+    background: var(--button-bg);
+    overflow: hidden;
+}
+
+.segments button {
+    flex: 1 1 0;
+    height: 34px;
+    padding: 0 6px;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.segments button + button {
+    border-left: 1px solid var(--button-border);
+}
+
+.segments button:hover {
+    background: var(--button-hover);
+}
+
+.segments button[aria-pressed='true'] {
+    background: var(--accent);
+    color: #ffffff;
+    cursor: default;
+}
+
+.segments button:focus-visible {
+    outline: 2px solid var(--text-strong);
+    outline-offset: -4px;
+    border-radius: var(--radius-pill);
+}
+
+.card-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.card-head h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--card-text);
+}
+
+.card-head p {
+    margin: 2px 0 0;
+    color: var(--card-muted);
+}
+
+.card-icon {
+    flex: 0 0 auto;
+    width: 34px;
+    height: 34px;
+}
+
+.card-icon svg {
+    display: block;
+}
+
+#regions {
+    padding: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(250px, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    overflow: hidden;
+}
+
+#regions .card-head {
+    grid-column: 1 / -1;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--card-divider);
+}
+
+#map {
+    position: relative;
+    min-height: 0;
+    border-right: 1px solid var(--card-divider);
+}
+
+#map-container {
+    height: 100%;
+    border-bottom: 0;
+}
+
+#mapName {
+    position: absolute;
+    left: 18px;
+    bottom: 12px;
+    font-weight: 600;
+    color: var(--card-text);
+    pointer-events: none;
+}
+
+#list {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+#searchField {
+    flex: 0 0 auto;
+    margin: 12px 16px 6px;
+}
+
+#chosen {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-height: 53px;
+    max-height: 90px;
+    padding: 11px 18px;
+    border-top: 1px solid var(--card-divider);
+    color: var(--card-text);
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 320px;
+    height: 30px;
+    padding: 0 12px;
+    border: 1px solid var(--tint-green-border);
+    border-radius: var(--radius-pill);
+    background: var(--tint-green-bg);
+    color: var(--tint-green-text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.chip span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.chip svg {
+    flex: 0 0 auto;
+}
+
+.chip:hover {
+    border-color: var(--tint-green-text);
+}
+
+.chip:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+#side {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+    margin: -8px;
+    padding: 8px;
+    overflow-y: auto;
+}
+
+#side .ui-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 14px 18px 16px;
+}
+
+#side p {
+    margin: 0;
+    line-height: 1.4;
+    color: var(--card-muted);
+}
+
+#side .segments button {
+    color: var(--card-text);
+}
+
+#side .segments button[aria-pressed='true'] {
+    color: #ffffff;
+}
+
+#volumeRow {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px 10px;
+}
+
+#volumeRow input {
+    grid-column: 1 / -1;
+    width: 100%;
+    margin: 0;
+    accent-color: var(--accent);
+}
+
+#volumeRow output {
+    font-variant-numeric: tabular-nums;
+    color: var(--card-muted);
+}
+
+#volumeRow:has(input:disabled) {
+    opacity: 0.5;
+}
+
+#startupRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+}
+
+#side footer {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: auto;
+}
+
+#side footer p {
+    text-align: center;
+    color: var(--muted);
+}
+
+#done {
+    height: 42px;
+    font-size: 15px;
+}

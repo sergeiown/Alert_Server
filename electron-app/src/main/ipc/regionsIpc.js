@@ -16,6 +16,8 @@ function prefetchForecastHistory(uid) {
     prefetchForecast(uid);
 }
 
+const AVAILABILITY_WAIT_MS = 1500;
+
 let cachedTree = null;
 let cachedMapSvg = null;
 
@@ -59,7 +61,7 @@ async function getTree() {
         cachedTree = JSON.parse(fs.readFileSync(getResourcePath('data', 'locations.json'), 'utf-8'));
     }
 
-    await regionAvailability.ensureLoaded();
+    await Promise.race([regionAvailability.ensureLoaded(), new Promise((resolve) => setTimeout(resolve, AVAILABILITY_WAIT_MS))]);
     return filterByAvailability(mergeDiscoveredLocations(cachedTree));
 }
 
@@ -70,22 +72,24 @@ function getMapSvg() {
     return cachedMapSvg;
 }
 
+function replaceSelection(uids) {
+    const previouslySelected = new Set(regionsStore.getSelectedUids().map(String));
+    regionsStore.setSelectedUids(uids);
+    const selected = regionsStore.getSelectedUids();
+    forecastWatcher.pruneToSelectedUids(selected);
+
+    selected.filter((uid) => !previouslySelected.has(String(uid))).forEach(prefetchForecastHistory);
+    notifyRegionsChanged();
+
+    logEvent(`Selected regions replaced: ${uids.length} region(s)`, 'INFO');
+    return selected;
+}
+
 function registerRegionsIpc() {
     ipcMain.handle('regions:getTree', () => getTree());
     ipcMain.handle('regions:getMapSvg', () => getMapSvg());
     ipcMain.handle('regions:getSelected', () => regionsStore.getSelectedUids());
-    ipcMain.handle('regions:setSelected', (event, uids) => {
-        const previouslySelected = new Set(regionsStore.getSelectedUids().map(String));
-        regionsStore.setSelectedUids(uids);
-        const selected = regionsStore.getSelectedUids();
-        forecastWatcher.pruneToSelectedUids(selected);
-
-        selected.filter((uid) => !previouslySelected.has(String(uid))).forEach(prefetchForecastHistory);
-        notifyRegionsChanged();
-
-        logEvent(`Selected regions replaced: ${uids.length} region(s)`, 'INFO');
-        return selected;
-    });
+    ipcMain.handle('regions:setSelected', (event, uids) => replaceSelection(uids));
     ipcMain.handle('regions:toggle', (event, uid) => {
         const isSelected = regionsStore.toggleUid(uid);
         forecastWatcher.pruneToSelectedUids(regionsStore.getSelectedUids());
@@ -98,4 +102,4 @@ function registerRegionsIpc() {
     });
 }
 
-module.exports = { registerRegionsIpc };
+module.exports = { registerRegionsIpc, replaceSelection };

@@ -33,6 +33,12 @@ check('a district alert highlights the district outline, not the whole oblast', 
     assert.ok(selection.raionPaths[0].startsWith('M') && selection.raionPaths[0].endsWith('Z'));
 });
 
+check('a district made of several pieces keeps all of them', () => {
+    const [outline] = resolveSelection([{ stateUid: 17, districtName: 'Миколаївський район' }]).raionPaths;
+    assert.doesNotMatch(outline, /NaN/);
+    assert.ok(outline.match(/M/g).length > 1);
+});
+
 check('an oblast alert still highlights the oblast', () => {
     assert.deepStrictEqual(resolveSelection([14]).isoCodes, ['UA-32']);
     assert.deepStrictEqual(resolveSelection([{ stateUid: 31 }]).isoCodes, ['UA-30']);

@@ -1,12 +1,11 @@
 // Copyright (c) 2024-2026 Serhii I. Myshko
 // Licensed under the MIT License. See LICENSE for details.
 
-import { createRegionTree, countSelectedRegions } from './components/RegionTree.js';
-import { createUkraineMap } from './components/UkraineMap.js';
+import { countSelectedRegions } from './components/RegionTree.js';
+import { createRegionPicker } from './components/regionPicker.js';
+import { setupSoundTest } from './components/soundTest.js';
 import { setupNotifyProfile } from './notifyProfileUi.js';
 import { setupSectionNav } from './sectionNav.js';
-
-let mapInstance = null;
 
 const treeContainer = document.getElementById('tree');
 const mapContainer = document.getElementById('map-container');
@@ -59,11 +58,6 @@ function applyStrings(strings) {
     document.getElementById('alertSoundModeVoiceOption').textContent = strings.alertSoundModeVoice;
     document.getElementById('alertSoundCountLabel').textContent = strings.alertSoundCountLabel;
     document.getElementById('alertSoundVolumeLabel').textContent = strings.alertSoundVolumeLabel;
-    const testIdle = document.createElement('span');
-    testIdle.textContent = strings.alertSoundTest;
-    const testRunning = document.createElement('span');
-    testRunning.textContent = strings.alertSoundTestStop;
-    alertSoundTestButton.replaceChildren(testIdle, testRunning);
     document.getElementById('duckOtherSoundsLabel').textContent = strings.duckOtherSoundsLabel;
     document.getElementById('quietHoursLabel').textContent = strings.quietHoursLabel;
     document.getElementById('quietHoursHint').textContent = strings.quietHoursHint;
@@ -201,13 +195,7 @@ async function initGeneralSettings(settings, strings) {
     alertSoundVolumeInput.addEventListener('change', () => {
         window.alertServer.setSetting('alertSoundVolume', Number(alertSoundVolumeInput.value));
     });
-    window.alertServer.onSoundTestEnded(() => {
-        alertSoundTestButton.classList.remove('running');
-    });
-    alertSoundTestButton.addEventListener('click', async () => {
-        const started = await window.alertServer.testSound();
-        alertSoundTestButton.classList.toggle('running', started);
-    });
+    setupSoundTest(alertSoundTestButton, strings, window.alertServer);
     quietHoursEnabledInput.addEventListener('change', () => {
         window.alertServer.setSetting('quietHoursEnabled', quietHoursEnabledInput.checked);
         updateQuietHoursDisabledState();
@@ -228,7 +216,6 @@ async function initGeneralSettings(settings, strings) {
     });
     languageInput.addEventListener('change', () => {
         window.alertServer.setSetting('language', languageInput.value);
-        if (mapInstance) mapInstance.setLanguage(languageInput.value);
     });
     themeInput.addEventListener('change', () => {
         window.alertServer.setSetting('theme', themeInput.value);
@@ -257,122 +244,23 @@ function totalRegionsCount(tree) {
     return count;
 }
 
-function dropCoveredDescendants(uids, tree) {
-    const selected = new Set(uids.map(String));
-    const covered = new Set();
-    tree.states.forEach((state) => {
-        const stateSelected = selected.has(String(state.uid));
-        state.districts.forEach((district) => {
-            const districtSelected = selected.has(String(district.uid));
-            if (stateSelected) covered.add(String(district.uid));
-            district.communities.forEach((community) => {
-                if (stateSelected || districtSelected) covered.add(String(community.uid));
-            });
-        });
-    });
-    return uids.filter((uid) => !covered.has(String(uid)));
-}
-
-
 (async () => {
     const strings = applyStrings(await window.alertServer.getStrings());
     const settings = await window.alertServer.getSettings();
     await initGeneralSettings(settings, strings);
     setupSectionNav(strings);
 
-    const tree = await window.alertServer.getRegionTree();
-    const storedUids = await window.alertServer.getSelectedRegions();
-    const selectedUids = dropCoveredDescendants(storedUids, tree);
-    if (selectedUids.length !== storedUids.length) await window.alertServer.setSelectedRegions(selectedUids);
-    const total = totalRegionsCount(tree);
-
-    function updateSummary() {
-        summary.textContent = formatSummary(strings.selectedSummary, countSelectedRegions(tree, selectedUidSet), total);
-    }
-
-    let selectedCount = selectedUids.length;
-    const selectedUidSet = new Set(selectedUids.map(String));
-    let regionTree = null;
-
-    async function applyToggle(uid, explicitChecked) {
-        const checked = explicitChecked !== undefined ? explicitChecked : !selectedUidSet.has(String(uid));
-        const uidsInScope = [Number(uid)];
-
-        const changed = uidsInScope.filter((u) => {
-            const key = String(u);
-            const isCurrentlySelected = selectedUidSet.has(key);
-            return checked ? !isCurrentlySelected : isCurrentlySelected;
-        });
-
-        if (!changed.length) return checked;
-
-        changed.forEach((u) => {
-            const key = String(u);
-            if (checked) selectedUidSet.add(key);
-            else selectedUidSet.delete(key);
-        });
-
-        await window.alertServer.setSelectedRegions(Array.from(selectedUidSet).map(Number));
-        selectedCount = selectedUidSet.size;
-        updateSummary(selectedCount);
-
-        changed.forEach((u) => {
-            regionTree.setUidChecked(u, checked);
-            if (mapInstance) mapInstance.setSelected(u, checked);
-        });
-
-        return checked;
-    }
-
-    regionTree = createRegionTree(treeContainer, tree, selectedUids, settings.language, (uid, checked) =>
-        applyToggle(uid, checked)
-    );
-
-    const mapSvg = await window.alertServer.getMapSvg();
-    mapInstance = createUkraineMap(mapContainer, mapSvg, tree, selectedUids, settings.language, (uid) =>
-        applyToggle(uid)
-    );
-
-    updateSummary(selectedCount);
+    const picker = await createRegionPicker({
+        api: window.alertServer,
+        language: settings.language,
+        elements: { tree: treeContainer, map: mapContainer, search: searchInput, searchClear },
+        onChange: (uids, tree) => {
+            summary.textContent = formatSummary(strings.selectedSummary, countSelectedRegions(tree, uids), totalRegionsCount(tree));
+        },
+    });
 
     clearRegionsButton.addEventListener('click', async () => {
-        if (!selectedUidSet.size) return;
-        if (!(await window.alertServer.confirmClearRegions())) return;
-
-        const uidsToClear = Array.from(selectedUidSet);
-        await window.alertServer.setSelectedRegions([]);
-
-        uidsToClear.forEach((uid) => {
-            const numericUid = Number(uid);
-            regionTree.setUidChecked(numericUid, false);
-            if (mapInstance) mapInstance.setSelected(numericUid, false);
-        });
-
-        selectedUidSet.clear();
-        selectedCount = 0;
-        updateSummary(selectedCount);
-    });
-
-    let searchTimer = null;
-    searchInput.addEventListener('input', () => {
-        searchClear.hidden = !searchInput.value;
-        clearTimeout(searchTimer);
-        searchTimer = setTimeout(() => regionTree.setQuery(searchInput.value), 150);
-    });
-
-    function clearSearch() {
-        searchInput.value = '';
-        searchClear.hidden = true;
-        clearTimeout(searchTimer);
-        regionTree.setQuery('');
-        searchInput.focus();
-    }
-
-    searchClear.addEventListener('click', clearSearch);
-    searchInput.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && searchInput.value) {
-            event.preventDefault();
-            clearSearch();
-        }
+        if (picker.isEmpty()) return;
+        if (await window.alertServer.confirmClearRegions()) picker.clear();
     });
 })();

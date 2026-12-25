@@ -1,13 +1,23 @@
 // Copyright (c) 2024-2026 Serhii I. Myshko
 // Licensed under the MIT License. See LICENSE for details.
 
-const { ipcMain, app, nativeTheme } = require('electron');
+const { ipcMain, nativeTheme } = require('electron');
 const settingsStore = require('../services/settingsStore');
-const regionsStore = require('../services/regionsStore');
 const { getDictionary } = require('../../i18n/i18n');
 const { logEvent } = require('../services/logger');
 const notifyProfile = require('../services/notifyProfile');
 const { soundFor, playFor, stopFor, isPlayingFor } = require('../services/audioPlayer');
+const { refreshTrayLanguage } = require('../services/tray');
+const { reloadForLanguage } = require('../windows/hubWindow');
+
+const SOUND_TEST = 'settings-test';
+const testingPages = new WeakSet();
+
+function stopTestWithPage(page) {
+    if (testingPages.has(page)) return;
+    testingPages.add(page);
+    page.once('destroyed', () => stopFor(SOUND_TEST));
+}
 
 function registerSettingsIpc() {
     ipcMain.handle('settings:get', () => settingsStore.getSettings());
@@ -22,13 +32,11 @@ function registerSettingsIpc() {
             logEvent(`Setting changed: ${key} = ${value && typeof value === 'object' ? JSON.stringify(value) : value}`, 'INFO');
         }
 
-        if (key === 'language') {
-            setTimeout(() => {
-                regionsStore.flush();
-                const args = process.argv.slice(1).filter((arg) => !arg.startsWith('--open-settings'));
-                app.relaunch({ args: [...args, '--open-settings=general'] });
-                app.exit();
-            }, 200);
+        if (key === 'language' && value !== before) {
+            setImmediate(() => {
+                refreshTrayLanguage();
+                reloadForLanguage();
+            });
         }
 
         if (key === 'theme') {
@@ -38,8 +46,8 @@ function registerSettingsIpc() {
         return settingsStore.getSettings();
     });
     ipcMain.handle('sound:test', (event) => {
-        if (isPlayingFor('settings-test')) {
-            stopFor('settings-test');
+        if (isPlayingFor(SOUND_TEST)) {
+            stopFor(SOUND_TEST);
             return false;
         }
         const settings = settingsStore.getSettings();
@@ -47,7 +55,8 @@ function registerSettingsIpc() {
         const spec = soundFor('start', settings.alertSoundMode, settings.language, settings.alertSoundCount, settings.alertSoundVolume, settings.duckOtherSounds);
         if (!spec) return false;
         const sender = event.sender;
-        playFor('settings-test', spec, () => {
+        stopTestWithPage(sender);
+        playFor(SOUND_TEST, spec, () => {
             if (!sender.isDestroyed()) sender.send('sound:testEnded');
         });
         return true;

@@ -29,6 +29,7 @@ const defaultSettings = {
     updateIntervalMigrated: false,
     minimizeToTrayOnClose: true,
     showHubOnStartup: true,
+    firstRunPending: false,
 };
 
 let settings = null;
@@ -43,7 +44,7 @@ function load() {
 
     if (state === 'missing') {
         isFirstRun = true;
-        settings = { ...defaultSettings, language: systemLanguage(), updateIntervalMigrated: true };
+        settings = { ...defaultSettings, language: systemLanguage(), updateIntervalMigrated: true, firstRunPending: true };
         save();
         return settings;
     }
