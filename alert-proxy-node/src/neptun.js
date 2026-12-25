@@ -4,6 +4,7 @@
 const archive = require('./archive');
 const trends = require('./trends');
 const perfStats = require('./perfStats');
+const sourceWatch = require('./sourceWatch');
 
 const ALERTS_URL = 'https://neptun.in.ua/api/v1/alerts';
 const { sanitizeThreat } = require('./neptunSanity');
@@ -32,6 +33,7 @@ const state = {
     streamConnected: false,
     streamSince: 0,
     lastMessageAt: 0,
+    confirmedAt: 0,
     reconnectAttempts: 0,
     snapshotFetchedAt: 0,
     snapshotError: null,
@@ -72,10 +74,13 @@ function broadcast(raw) {
 }
 
 const CLIENT_HEARTBEAT_MS = 30 * 1000;
-const CLIENT_HEARTBEAT_MESSAGE = '{"type":"heartbeat"}';
+
+function getThreatsAgeMs() {
+    return state.confirmedAt ? Date.now() - state.confirmedAt : null;
+}
 
 setInterval(() => {
-    if (sockets.size) broadcast(CLIENT_HEARTBEAT_MESSAGE);
+    if (sockets.size) broadcast(JSON.stringify({ type: 'heartbeat', sourceAgeMs: getThreatsAgeMs() }));
 }, CLIENT_HEARTBEAT_MS).unref();
 
 function applySnapshot(threats) {
@@ -204,7 +209,9 @@ function connect() {
         } catch (err) {
             return;
         }
+        state.confirmedAt = state.lastMessageAt;
 
+        sourceWatch.observe('neptun-stream', () => ({ [message.type]: message.data ?? null }), message.type);
         try {
             perfStats.timed(`neptun: ${message.type}`, () => {
                 if (message.type === 'snapshot') {
@@ -260,6 +267,8 @@ async function pollSnapshot() {
             return;
         }
         const data = await response.json();
+        sourceWatch.observe('neptun-threats', () => data);
+        if (data && Array.isArray(data.threats)) state.confirmedAt = Date.now();
         if (state.streamConnected) {
             if (!snapshotDiffers(data && data.threats)) return;
             log('reconcile: stream list differs from the source, snapshot applied');
@@ -292,6 +301,7 @@ async function pollAlerts() {
         }
         const body = await response.text();
         const parsed = JSON.parse(body);
+        sourceWatch.observe('neptun-alerts', () => parsed);
         if (!parsed || typeof parsed !== 'object' || !validAlertsShape(parsed)) {
             state.alertsError = { status: 0, message: 'unexpected alerts shape' };
             return;
@@ -387,5 +397,6 @@ module.exports = {
     getAlertsResponse,
     getAlertsSnapshot,
     getThreatsResponse,
+    getThreatsAgeMs,
     getStatusInfo,
 };

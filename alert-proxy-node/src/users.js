@@ -88,12 +88,6 @@ function safeFlush() {
 }
 
 setInterval(safeFlush, FLUSH_INTERVAL_MS).unref();
-['SIGTERM', 'SIGINT'].forEach((signal) =>
-    process.once(signal, () => {
-        safeFlush();
-        process.exit(0);
-    })
-);
 
 const peak = { day: null, connections: 0 };
 
@@ -361,4 +355,4 @@ function getUserList() {
         }));
 }
 
-module.exports = { record, markActive, recordRequest, recordHit, notePeak, prune, getStats, getTotals, getRoutesToday, getUserList };
+module.exports = { flush: safeFlush, record, markActive, recordRequest, recordHit, notePeak, prune, getStats, getTotals, getRoutesToday, getUserList };

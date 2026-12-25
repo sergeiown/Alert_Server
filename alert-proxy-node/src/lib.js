@@ -18,6 +18,7 @@ const UKRAINEALARM_TYPE_MAP = {
 const UKRAINEALARM_ID_TO_UID = { 9999: 29 };
 const UKRAINEALARM_IGNORED_REGION_IDS = new Set(['0']);
 
+const KAGGLE_TIMEOUT_MS = 60 * 1000;
 const BACKOFF_BASE_MS = 60 * 1000;
 const BACKOFF_MAX_MS = 15 * 60 * 1000;
 
@@ -119,6 +120,14 @@ function parseActiveAlerts(body) {
     return parsed.alerts;
 }
 
+function fetchFailure(source, err, timeoutMs) {
+    const timedOut = err && (err.name === 'TimeoutError' || err.name === 'AbortError');
+    return {
+        status: timedOut ? 504 : 502,
+        body: timedOut ? `${source} did not answer within ${timeoutMs / 1000} s` : `${source} request failed: ${err && err.message ? err.message : err}`,
+    };
+}
+
 function backoffDelayMs(step, retryAfterSec) {
     const exponential = Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * 2 ** step);
     const advised = Number.isFinite(retryAfterSec) && retryAfterSec > 0 ? retryAfterSec * 1000 : 0;
@@ -129,7 +138,7 @@ function delay(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function parseCsv(text) {
+function parseCsvRows(text) {
     const rows = [];
     let row = [];
     let field = '';
@@ -171,9 +180,12 @@ function parseCsv(text) {
         row.push(field);
         rows.push(row);
     }
+    return rows;
+}
 
-    const header = rows[0];
-    return rows.slice(1).map((cells) => {
+function parseCsv(text) {
+    const [header, ...rows] = parseCsvRows(text);
+    return rows.map((cells) => {
         const record = {};
         header.forEach((key, index) => (record[key] = cells[index]));
         return record;
@@ -187,7 +199,10 @@ function kaggleAuthHeader(kaggleToken, kaggleUsername, kaggleKey) {
 
 async function fetchKaggleCsv(kaggleToken, kaggleUsername, kaggleKey, dataset, fileName) {
     const url = `https://www.kaggle.com/api/v1/datasets/download/${dataset}?file_name=${fileName}`;
-    const response = await fetch(url, { headers: { Authorization: kaggleAuthHeader(kaggleToken, kaggleUsername, kaggleKey) } });
+    const response = await fetch(url, {
+        headers: { Authorization: kaggleAuthHeader(kaggleToken, kaggleUsername, kaggleKey) },
+        signal: AbortSignal.timeout(KAGGLE_TIMEOUT_MS),
+    });
     if (!response.ok) {
         throw new Error(`Kaggle ${fileName}: ${response.status} ${await response.text()}`);
     }
@@ -281,6 +296,8 @@ function buildWeaponStats(attacks, models, topModels) {
 module.exports = {
     classifyPublication,
     parseActiveAlerts,
+    parseCsvRows,
+    fetchFailure,
     backoffDelayMs,
     ALL_OBLAST_UIDS,
     UKRAINEALARM_TYPE_MAP,

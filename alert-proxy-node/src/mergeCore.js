@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE for details.
 
 const lib = require('./lib');
+const { isAbroad, countsOnItsOwn } = require('./locations');
 
 const DEFAULTS = {
     iaFreshMs: 90 * 1000,
@@ -122,7 +123,7 @@ function createMerger({ cfg = loadConfig(), directory, log = () => {}, separateI
     function parseIa(alerts) {
         const map = new Map();
         listOf(alerts).forEach((alert) => {
-            if (!alert || alert.finished_at || alert.location_uid === undefined || alert.location_uid === null || !alert.alert_type) return;
+            if (!alert || alert.finished_at || alert.location_uid === undefined || alert.location_uid === null || !alert.alert_type || isAbroad(alert)) return;
             const uid = String(alert.location_uid);
             map.set(`${uid}:${alert.alert_type}`, { uid, type: alert.alert_type, alert });
         });
@@ -344,7 +345,7 @@ function createMerger({ cfg = loadConfig(), directory, log = () => {}, separateI
                 ? [...iaMap.entries()].filter(([, entry]) => !isCovered(uaTypeUids, entry.uid, entry.type)).map(([key]) => key)
                 : [];
 
-        const officialCount = alerts.filter((alert) => alert.sources.includes('ia') || alert.sources.includes('ua')).length;
+        const officialCount = alerts.filter((alert) => (alert.sources.includes('ia') || alert.sources.includes('ua')) && countsOnItsOwn(alert)).length;
 
         return {
             ready: !(ia.state === 'down' && ua.state === 'down'),

@@ -336,6 +336,14 @@ run('malformed UkraineAlarm and Neptun payloads never break the merge', () => {
     });
 });
 
+run('a city that repeats its community stays in the list but is not counted, a place abroad is not in the list at all', () => {
+    const place = (uid, extra) => ({ ...iaAlert(VINNYTSIA_COMMUNITY), id: Number(uid), location_uid: uid, ...extra });
+    const alerts = [iaAlert(VINNYTSIA_DISTRICT), iaAlert(VINNYTSIA_COMMUNITY), place('5154', { location_title: 'Місто' }), place('775002', { location_title: 'Мекка', location_oblast: 'Область Мекка' })];
+    const result = newMerger().update(T0, sources({ now: T0, ia: { alerts }, ua: { regions: [] }, np: { payload: { raions: [], oblasts: [] } } }));
+    assert.deepStrictEqual(result.alerts.map((alert) => alert.location_uid).sort(), [VINNYTSIA_COMMUNITY, VINNYTSIA_DISTRICT, '5154'].sort());
+    assert.strictEqual(result.officialCount, 2);
+});
+
 run('a district alert names the cities inside it that are alerted on their own', () => {
     const separate = [VINNYTSIA_COMMUNITY, '5154'];
     const merger = () => createMerger({ cfg, directory, separateInside: (uid) => (uid === VINNYTSIA_DISTRICT ? separate : []) });

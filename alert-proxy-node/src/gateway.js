@@ -18,6 +18,9 @@ const geoip = require('./geoip');
 const uniqueUsers = require('./uniqueUsers');
 const perfStats = require('./perfStats');
 const online = require('./online');
+const sourceWatch = require('./sourceWatch');
+const { createEmptyGuard } = require('./emptyGuard');
+const { countsOnItsOwn } = require('./locations');
 
 const UNIQUE_USERS_HISTORY_MAX_DAYS = 90;
 
@@ -27,9 +30,11 @@ const ACTIVE_POLL_INTERVAL_MS = 12 * 1000;
 const ACTIVE_FETCH_TIMEOUT_MS = 10 * 1000;
 const ACTIVE_HEARTBEAT_INTERVAL_MS = 60 * 1000;
 const ACTIVE_MIN_GAP_MS = 5 * 1000;
+const OTHER_SOURCE_FRESH_MS = 5 * 60 * 1000;
 
 const HISTORY_CACHE_TTL_MS = 15 * 60 * 1000;
 const HISTORY_MIN_GAP_MS = 35 * 1000;
+const HISTORY_FETCH_TIMEOUT_MS = 20 * 1000;
 const WEAPON_STATS_MIN_GAP_MS = 35 * 1000;
 
 const TODAY_STATS_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
@@ -120,6 +125,22 @@ const state = {
 
 const sockets = { active: new Set(), merged: new Set() };
 
+const activeGuard = createEmptyGuard();
+const ukraineAlarmGuard = createEmptyGuard();
+const EMPTY_LIST_ERROR = { status: 502, body: 'an empty list came while alerts were active, keeping the previous data' };
+
+function alertsInUaCount(now) {
+    const cache = state.activeCache;
+    return cache && now - cache.fetchedAt <= OTHER_SOURCE_FRESH_MS ? cache.count : 0;
+}
+
+const alertedRegionCount = (regions) => (Array.isArray(regions) ? regions.filter((region) => region && (region.activeAlerts || []).length).length : 0);
+
+function ukraineAlarmCount(now) {
+    const saved = store.get('ukraineAlarmState');
+    return saved && now - (saved.lastFullFetchAt || 0) <= OTHER_SOURCE_FRESH_MS ? alertedRegionCount(saved.latestAlerts) : 0;
+}
+
 function registerSocket(tag, ws) {
     sockets[tag].add(ws);
 }
@@ -170,11 +191,7 @@ async function ensureActiveCacheFresh({ force = false } = {}) {
             upstream = await fetch(ACTIVE_ALERTS_URL, { headers, signal: AbortSignal.timeout(ACTIVE_FETCH_TIMEOUT_MS) });
             if (upstream.status !== 304) body = await upstream.text();
         } catch (err) {
-            const timedOut = err && (err.name === 'TimeoutError' || err.name === 'AbortError');
-            state.activeOriginError = {
-                status: timedOut ? 504 : 502,
-                body: timedOut ? `alerts.in.ua did not answer within ${ACTIVE_FETCH_TIMEOUT_MS / 1000} s` : `alerts.in.ua request failed: ${err && err.message ? err.message : err}`,
-            };
+            state.activeOriginError = lib.fetchFailure('alerts.in.ua', err, ACTIVE_FETCH_TIMEOUT_MS);
             return;
         }
 
@@ -197,6 +214,7 @@ async function ensureActiveCacheFresh({ force = false } = {}) {
             return;
         }
 
+        sourceWatch.observe('alertsinua', () => JSON.parse(body));
         const activeAlerts = lib.parseActiveAlerts(body);
         if (!activeAlerts) {
             state.activeOriginError = { status: 502, body: 'alerts.in.ua returned an unexpected response shape' };
@@ -204,13 +222,21 @@ async function ensureActiveCacheFresh({ force = false } = {}) {
             return;
         }
 
+        const receivedAt = Date.now();
+        const before = state.activeCache ? state.activeCache.count : archive.openAlertCount();
+        const continued = state.activeOriginError === EMPTY_LIST_ERROR;
+        if (!activeGuard.accepts(activeAlerts.length, { before, elsewhere: ukraineAlarmCount(receivedAt), continued, now: receivedAt })) {
+            if (!continued) console.warn(`[alerts.in.ua] an empty list came while ${before} alerts were active; keeping the previous data`);
+            state.activeOriginError = EMPTY_LIST_ERROR;
+            return;
+        }
+
         state.activeBackoffStep = 0;
         state.activeOriginError = null;
         const lastModified = upstream.headers.get('Last-Modified');
-        state.activeCache = { body, lastModified, fetchedAt: Date.now() };
+        state.activeCache = { body, lastModified, fetchedAt: receivedAt, count: activeAlerts.length };
         try {
             archive.recordActiveAlerts(activeAlerts);
-            trends.recordAlertCount(activeAlerts.length);
         } catch (err) {
             console.error('[archive]', err && err.stack ? err.stack : err);
         }
@@ -282,10 +308,18 @@ async function getHistory(uid) {
             state.lastHistoryOriginFetchAt = Date.now();
             state.allAlertsInUaFetchTimestamps.push(state.lastHistoryOriginFetchAt);
             state.historyFetchTimestamps.push(state.lastHistoryOriginFetchAt);
-            const upstream = await fetch(`https://api.alerts.in.ua/v1/regions/${uid}/alerts/month_ago.json`, {
-                headers: { Authorization: `Bearer ${config.ALERTS_TOKEN}` },
-            });
-            const body = await upstream.text();
+            let upstream;
+            let body;
+            try {
+                upstream = await fetch(`https://api.alerts.in.ua/v1/regions/${uid}/alerts/month_ago.json`, {
+                    headers: { Authorization: `Bearer ${config.ALERTS_TOKEN}` },
+                    signal: AbortSignal.timeout(HISTORY_FETCH_TIMEOUT_MS),
+                });
+                body = await upstream.text();
+            } catch (err) {
+                state.historyOriginErrors.set(uid, lib.fetchFailure('alerts.in.ua', err, HISTORY_FETCH_TIMEOUT_MS));
+                return;
+            }
 
             if (!upstream.ok) {
                 state.historyOriginErrors.set(uid, { status: upstream.status, body });
@@ -294,6 +328,7 @@ async function getHistory(uid) {
 
             state.historyOriginErrors.delete(uid);
             state.historyCache.set(uid, { body, fetchedAt: Date.now() });
+            sourceWatch.observe('alertsinua-history', () => JSON.parse(body));
             try {
                 archive.upsertMany(JSON.parse(body).alerts);
             } catch (err) {
@@ -462,6 +497,8 @@ async function handleUkraineAlarmWebhook(headers, rawBody) {
     } catch (err) {
         event = null;
     }
+
+    if (event) sourceWatch.observe('ukrainealarm-webhook', () => ({ headers: Object.fromEntries(Object.entries(headers).filter(([name]) => name.startsWith('x-webhook-'))), body: event }));
 
     state.ukraineAlarmWebhookStats.received++;
     if (event && event.createdAt) {
@@ -735,7 +772,11 @@ async function pollUkraineAlarmIfDue({ force = false, maxWaitMs = Infinity, minG
     if (alertsResponse.ok) {
         try {
             const alerts = await alertsResponse.json();
+            sourceWatch.observe('ukrainealarm', () => alerts);
             if (!Array.isArray(alerts)) throw new Error('unexpected /alerts shape');
+            const continued = Boolean(state.ukraineAlarmOriginError) && state.ukraineAlarmOriginError.body === EMPTY_LIST_ERROR.body;
+            const before = alertedRegionCount(current.latestAlerts);
+            if (!ukraineAlarmGuard.accepts(alertedRegionCount(alerts), { before, elsewhere: alertsInUaCount(receivedAt), continued, now: receivedAt })) throw new Error(EMPTY_LIST_ERROR.body);
             const sentAt = alertsResponse.sentAt || now;
             const previous = current.latestAlerts;
             const continuous = Boolean(current.lastFullFetchAt) && receivedAt - current.lastFullFetchAt <= 10 * 60 * 1000;
@@ -850,6 +891,7 @@ async function fetchUkraineAlarmDateHistory(dateKey) {
     }
 
     const raw = await response.json();
+    sourceWatch.observe('ukrainealarm-history', () => raw);
     const alerts = raw
         .filter((record) => lib.UKRAINEALARM_TYPE_MAP[record.alertType])
         .filter((record) => lib.parseDotNetDurationMs(record.duration) <= UKRAINEALARM_TODAY_MAX_DURATION_MS)
@@ -875,6 +917,14 @@ function loadUkraineAlarmTodayState() {
             originError: null,
         }
     );
+}
+
+async function readUkraineAlarmRegions() {
+    if (!config.UKRAINEALARM_TOKEN) throw new Error('UkraineAlarm is not configured');
+    const response = await ukraineAlarmFetch('/regions');
+    const body = await response.text();
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return body;
 }
 
 async function getUkraineAlarmTodayStats() {
@@ -1045,10 +1095,11 @@ async function refreshOneOblastForToday() {
 function getTodayStats() {
     const todayState = loadTodayStatsState();
     const allAlerts = Object.values(todayState.byOblast).flat();
+    const counted = allAlerts.filter(countsOnItsOwn);
 
     const byHour = Array.from({ length: 24 }, () => 0);
     const byOblast = new Map();
-    allAlerts.forEach((alert) => {
+    counted.forEach((alert) => {
         byHour[lib.kyivHour(alert.started_at)]++;
         if (alert.location_oblast) {
             byOblast.set(alert.location_oblast, (byOblast.get(alert.location_oblast) || 0) + 1);
@@ -1062,7 +1113,7 @@ function getTodayStats() {
     return jsonResponse(
         JSON.stringify({
             date: todayState.date,
-            total: allAlerts.length,
+            total: counted.length,
             byHour,
             byOblast: Array.from(byOblast, ([oblast, count]) => ({ oblast, count })).sort((a, b) => b.count - a.count),
             alerts: allAlerts,
@@ -1172,6 +1223,7 @@ function buildStatus() {
             archive: archive.getStats(),
             backup: backup.getStatusInfo(),
             log: logbook.getCounts(),
+            sources: sourceWatch.getSummary(),
     };
 
     status.health = health.evaluate(status, {
@@ -1200,10 +1252,18 @@ async function getRegionStatuses() {
 
             state.lastRegionStatusesOriginFetchAt = Date.now();
             state.allAlertsInUaFetchTimestamps.push(state.lastRegionStatusesOriginFetchAt);
-            const upstream = await fetch(REGION_STATUSES_URL, {
-                headers: { Authorization: `Bearer ${config.ALERTS_TOKEN}` },
-            });
-            const body = await upstream.text();
+            let upstream;
+            let body;
+            try {
+                upstream = await fetch(REGION_STATUSES_URL, {
+                    headers: { Authorization: `Bearer ${config.ALERTS_TOKEN}` },
+                    signal: AbortSignal.timeout(HISTORY_FETCH_TIMEOUT_MS),
+                });
+                body = await upstream.text();
+            } catch (err) {
+                state.regionStatusesOriginError = lib.fetchFailure('alerts.in.ua', err, HISTORY_FETCH_TIMEOUT_MS);
+                return;
+            }
 
             if (!upstream.ok) {
                 state.regionStatusesOriginError = { status: upstream.status, body };
@@ -1242,6 +1302,7 @@ async function getWeaponStats() {
                     lib.fetchKaggleCsv(config.KAGGLE_TOKEN, config.KAGGLE_USERNAME, config.KAGGLE_KEY, KAGGLE_DATASET, KAGGLE_ATTACKS_FILE),
                     lib.fetchKaggleCsv(config.KAGGLE_TOKEN, config.KAGGLE_USERNAME, config.KAGGLE_KEY, KAGGLE_DATASET, KAGGLE_MODELS_FILE),
                 ]);
+                sourceWatch.observe('kaggle', () => ({ attacks, models }));
                 const stats = lib.buildWeaponStats(attacks, models, WEAPON_STATS_TOP_MODELS);
                 state.weaponStatsOriginError = null;
                 state.weaponStatsCache = { body: JSON.stringify(stats), fetchedAt: Date.now() };
@@ -1286,6 +1347,7 @@ module.exports = {
     getUkraineAlarmWebhookHealth,
     ensureActiveCacheFresh,
     getUkraineAlarmAlerts,
+    readUkraineAlarmRegions,
     getUkraineAlarmTodayStats,
     getUkraineAlarmDateStats,
     getUkraineAlarmRegionHistory,

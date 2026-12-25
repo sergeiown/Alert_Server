@@ -16,6 +16,7 @@ const online = require('./online');
 const { checkClientKey } = require('./auth');
 
 const MAX_PAYLOAD_BYTES = 1024;
+const RESTART_CODE = 1012;
 
 function attachWebSockets(server) {
     const activeWss = new WebSocketServer({ noServer: true, maxPayload: MAX_PAYLOAD_BYTES });
@@ -126,6 +127,10 @@ function attachWebSockets(server) {
         socket.write('HTTP/1.1 404 Not Found\r\n\r\n');
         socket.destroy();
     });
+
+    return {
+        closeAll: () => [activeWss, neptunWss, mergedWss, publicWss].forEach((wss) => wss.clients.forEach((ws) => ws.close(RESTART_CODE, 'restart'))),
+    };
 }
 
 module.exports = { attachWebSockets };

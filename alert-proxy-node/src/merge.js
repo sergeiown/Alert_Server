@@ -129,7 +129,7 @@ function triggerSnapshots(now, result) {
     }
 }
 
-let kyivPeakSignature = null;
+let peakSignature = null;
 
 function compute(now) {
     const result = merger.update(now, { ia: readSafely('ia', readIa), ua: readSafely('ua', readUa), np: readSafely('np', readNp), webhook: gateway.getUkraineAlarmWebhookHealth().state });
@@ -138,8 +138,9 @@ function compute(now) {
         everReady = true;
         console.log(`[merge] first state published ${now - startedAt} ms after start, alerts: ${result.alerts.length}, degraded: ${result.degraded}`);
     }
-    if (everReady && result.ready && current.signature !== kyivPeakSignature) {
-        kyivPeakSignature = current.signature;
+    if (everReady && result.ready && current.signature !== peakSignature) {
+        peakSignature = current.signature;
+        trends.recordAlertCount(result.officialCount);
         trends.recordKyivAlertCount(regions.kyivZoneAlertCount(regions.computeAlertedRegions(result.alerts)));
     }
     return current;

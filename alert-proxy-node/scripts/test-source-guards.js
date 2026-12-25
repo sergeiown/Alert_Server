@@ -2,7 +2,14 @@
 // Licensed under the MIT License. See LICENSE for details.
 
 const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'source-guards-'));
+
 const lib = require('../src/lib');
+const { createEmptyGuard } = require('../src/emptyGuard');
 const { buildDirectory } = require('../src/mergeCore');
 const tree = require('../resources/locations.json');
 const states = require('../resources/states.json');
@@ -33,6 +40,33 @@ check('the backoff doubles from a minute, honours retry-after and stops at fifte
     assert.strictEqual(lib.backoffDelayMs(0, 600), 600 * 1000);
     assert.strictEqual(lib.backoffDelayMs(10, NaN), 15 * 60 * 1000);
     assert.strictEqual(lib.backoffDelayMs(0, 7200), 15 * 60 * 1000);
+});
+
+check('an empty list is believed only when it lasts and the other source is quiet too', () => {
+    const empty = (guard, second, continued) => guard.accepts(0, { before: 20, elsewhere: 1, continued, now: second * 1000 });
+    const guard = createEmptyGuard();
+    assert.deepStrictEqual([empty(guard, 0, false), empty(guard, 5, true), empty(guard, 59, true), empty(guard, 60, true)], [false, false, false, true]);
+
+    const interrupted = createEmptyGuard();
+    assert.deepStrictEqual([empty(interrupted, 0, false), empty(interrupted, 90, false), empty(interrupted, 140, true), empty(interrupted, 150, true)], [false, false, false, true]);
+});
+
+check('an empty list is never believed while the other source still shows alerts', () => {
+    const guard = createEmptyGuard();
+    const alarmed = Array.from({ length: 50 }, (_, i) => guard.accepts(0, { before: 20, elsewhere: 15, continued: i > 0, now: i * 12000 }));
+    assert.ok(alarmed.every((accepted) => !accepted));
+    assert.strictEqual(guard.accepts(0, { before: 20, elsewhere: 0, continued: true, now: 600000 }), true);
+});
+
+check('an empty list after a couple of alerts is believed at once', () => {
+    assert.strictEqual(createEmptyGuard().accepts(0, { before: 2, elsewhere: 40, continued: false, now: 1 }), true);
+    assert.strictEqual(createEmptyGuard().accepts(5, { before: 20, elsewhere: 40, continued: true, now: 1 }), true);
+});
+
+check('a failed request is described in one way for every source', () => {
+    const timeout = Object.assign(new Error('x'), { name: 'TimeoutError' });
+    assert.deepStrictEqual(lib.fetchFailure('alerts.in.ua', timeout, 20000), { status: 504, body: 'alerts.in.ua did not answer within 20 s' });
+    assert.deepStrictEqual(lib.fetchFailure('alerts.in.ua', new Error('fetch failed'), 20000), { status: 502, body: 'alerts.in.ua request failed: fetch failed' });
 });
 
 check('state and district names contain no mixed latin and cyrillic letters', () => {

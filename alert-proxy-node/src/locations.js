@@ -6,6 +6,7 @@ const tree = require('../resources/locations.json');
 const CITY_UID_OFFSET = 5000;
 
 let lookup = null;
+let stateNames = null;
 
 function build() {
     const map = new Map();
@@ -59,4 +60,15 @@ function cityOfCommunity(communityUid) {
     return String(Number(communityUid) + CITY_UID_OFFSET);
 }
 
-module.exports = { getLocationLookup, communityOfCity, cityOfCommunity };
+function isAbroad(alert) {
+    if (!stateNames) stateNames = new Set(tree.states.map((state) => state.stateName));
+    const uid = String(alert.location_uid);
+    if (getLocationLookup().has(uid) || communityOfCity(uid)) return false;
+    return Boolean(alert.location_oblast) && !stateNames.has(alert.location_oblast);
+}
+
+function countsOnItsOwn(alert) {
+    return !communityOfCity(alert.location_uid) && !isAbroad(alert);
+}
+
+module.exports = { getLocationLookup, communityOfCity, cityOfCommunity, isAbroad, countsOnItsOwn };

@@ -10,7 +10,7 @@ process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'separate-cities-')
 
 const archive = require('../src/archive');
 const { db } = require('../src/store');
-const { getLocationLookup, communityOfCity, cityOfCommunity } = require('../src/locations');
+const { getLocationLookup, communityOfCity, cityOfCommunity, isAbroad, countsOnItsOwn } = require('../src/locations');
 const { isSeparate, separateInside } = require('../src/separateCities');
 const { describePlace } = require('../src/forecastPlaces');
 const { getTodayStats } = require('../src/trends');
@@ -147,6 +147,22 @@ check('the alerts of the day are counted for a region, a community and a city', 
     assert.deepStrictEqual(listed(['5926']), { [city]: 1 });
     assert.deepStrictEqual(listed(['14']), {});
     assert.deepStrictEqual(listed([]), {});
+    const today = getTodayStats([]);
+    assert.strictEqual(today.total, 2);
+    assert.strictEqual(today.byHour.reduce((sum, count) => sum + count, 0), 2);
+    assert.deepStrictEqual(today.byOblast, [{ oblast: regionName, count: 2 }]);
+});
+
+check('a city that repeats its community and a place abroad are left out of the count, everything of ours is in', () => {
+    const at = (location_uid, location_oblast) => ({ location_uid, location_oblast });
+    assert.strictEqual(countsOnItsOwn(at('5926', regionName)), false);
+    assert.strictEqual(isAbroad(at('5926', regionName)), false);
+    assert.strictEqual(isAbroad(at('775002', 'Область Мекка')), true);
+    assert.strictEqual(countsOnItsOwn(at('775002', 'Область Мекка')), false);
+    assert.strictEqual(countsOnItsOwn(at('775002', null)), true);
+    assert.strictEqual(countsOnItsOwn(at('88888', regionName)), true);
+    [CITY, DISTRICT, REGION, '29', '30', '31'].forEach((uid) => assert.strictEqual(countsOnItsOwn(at(uid, null)), true, uid));
+    lookup.forEach((place, uid) => assert.strictEqual(countsOnItsOwn(at(uid, place.name)), !communityOfCity(uid), uid));
 });
 
 check('an unreadable archive leaves every community with its district', () => {

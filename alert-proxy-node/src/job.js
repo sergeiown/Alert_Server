@@ -16,6 +16,7 @@ const occupied = require('./occupied');
 const lib = require('./lib');
 const logbook = require('./logbook');
 const merge = require('./merge');
+const sourceWatch = require('./sourceWatch');
 
 const TICK_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -102,6 +103,7 @@ const MAINTENANCE_STEPS = [
     ['users', () => users.prune()],
     ['webstats', () => webstats.prune()],
     ['logbook', () => logbook.prune()],
+    ['source-watch', () => sourceWatch.runDailyIfDue({ ukraineAlarmRegions: gateway.readUkraineAlarmRegions })],
 ];
 
 async function maintenanceLoop() {

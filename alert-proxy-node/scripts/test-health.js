@@ -81,6 +81,18 @@ check('resource warnings become health issues without doubling the memory one', 
     assert.deepStrictEqual(codes(evaluate(status, flags)), ['memory', 'resource-oom', 'resource-swap']);
 });
 
+check('a changed answer format is critical for the official sources and a warning for the others', () => {
+    const status = healthyStatus();
+    status.sources = { news: 3, broken: [] };
+    assert.deepStrictEqual(evaluate(status, flags), []);
+    status.sources.broken = [{ name: 'neptun-threats', official: false, path: 'threats[].id', problem: 'missing' }];
+    const [issue] = evaluate(status, flags);
+    assert.deepStrictEqual([issue.level, issue.code], ['warn', 'source-contract']);
+    assert.match(issue.message, /neptun-threats \(threats\[\]\.id\)/);
+    status.sources.broken.push({ name: 'ukrainealarm', official: true, path: '', problem: 'type' });
+    assert.strictEqual(evaluate(status, flags)[0].level, 'crit');
+});
+
 check('a merged stream that stopped recalculating is critical even with fresh sources', () => {
     const status = healthyStatus();
     status.merged = { ready: true, computedAgeMs: 900, sources: { ia: { state: 'ok' }, ua: { state: 'ok' }, np: { state: 'ok' } } };

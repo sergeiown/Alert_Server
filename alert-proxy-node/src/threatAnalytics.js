@@ -213,7 +213,7 @@ function compute(days) {
 }
 
 function getThreatAnalytics(requestedDays) {
-    const days = Math.max(MIN_DAYS, Math.min(MAX_DAYS, Number(requestedDays) || 30));
+    const days = Math.max(MIN_DAYS, Math.min(MAX_DAYS, Math.round(Number(requestedDays)) || 30));
     const cached = cache.get(days);
     if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.data;
 

@@ -31,6 +31,8 @@ const geoip = require('./geoip');
 const { db } = require('./store');
 const { createFeedbackStore } = require('./feedback');
 const { clientIpOf } = require('./clientIp');
+const sourceWatch = require('./sourceWatch');
+const { installShutdown } = require('./shutdown');
 
 const feedbackStore = createFeedbackStore(db);
 const FEEDBACK_BODY_LIMIT = 16 * 1024;
@@ -71,8 +73,14 @@ function jsonResult(status, payload, headers = {}) {
     return { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers }, body: JSON.stringify(payload) };
 }
 
-async function handleFeedbackPost(req, url, requesterIp) {
-    const isAdmin = url.pathname === '/feedback-update';
+const ADMIN_POSTS = {
+    '/feedback-update': (payload) => feedbackStore.update(payload),
+    '/source-watch-accept': (payload) => sourceWatch.accept(payload),
+};
+
+async function handlePost(req, url, requesterIp) {
+    const adminAction = ADMIN_POSTS[url.pathname];
+    const isAdmin = Boolean(adminAction);
     if (isAdmin && ratelimit.isAdminBlocked(requesterIp)) return jsonResult(429, { error: 'blocked' }, { 'Retry-After': '600' });
     const authorized = isAdmin ? checkAdminKey(url, req.headers) : checkClientKey(url, req.headers);
     if (!authorized) {
@@ -90,7 +98,7 @@ async function handleFeedbackPost(req, url, requesterIp) {
     }
 
     if (isAdmin) {
-        return feedbackStore.update(payload || {}) ? jsonResult(200, { ok: true }) : jsonResult(400, { error: 'invalid' });
+        return adminAction(payload || {}) ? jsonResult(200, { ok: true }) : jsonResult(400, { error: 'invalid' });
     }
 
     const clientId = lib.normalizeClientId(req.headers['x-client-id']);
@@ -192,8 +200,8 @@ async function handleRequest(req, res) {
         return;
     }
 
-    if (req.method === 'POST' && (url.pathname === '/feedback' || url.pathname === '/feedback-update')) {
-        send(res, await handleFeedbackPost(req, url, requesterIp));
+    if (req.method === 'POST' && (url.pathname === '/feedback' || ADMIN_POSTS[url.pathname])) {
+        send(res, await handlePost(req, url, requesterIp));
         return;
     }
 
@@ -204,7 +212,7 @@ async function handleRequest(req, res) {
 
     const isAdminRoute =
         (privateExtension && privateExtension.routes.includes(url.pathname)) ||
-        url.pathname === '/status' || url.pathname === '/ukrainealarm-status' || url.pathname === '/users-stats' || url.pathname === '/users-list' || url.pathname === '/web-stats' || url.pathname === '/log-events' || url.pathname === '/feedback-list';
+        url.pathname === '/status' || url.pathname === '/ukrainealarm-status' || url.pathname === '/users-stats' || url.pathname === '/users-list' || url.pathname === '/web-stats' || url.pathname === '/log-events' || url.pathname === '/feedback-list' || url.pathname === '/source-watch';
     if (isAdminRoute && ratelimit.isAdminBlocked(requesterIp)) {
         send(res, { status: 429, headers: { 'Retry-After': '600' }, body: 'Too many failed attempts' });
         return;
@@ -287,6 +295,11 @@ async function handleRequest(req, res) {
 
     if (url.pathname === '/feedback-list') {
         send(res, jsonResult(200, feedbackStore.list(url.searchParams.get('limit'))));
+        return;
+    }
+
+    if (url.pathname === '/source-watch') {
+        send(res, jsonResult(200, sourceWatch.getReport()));
         return;
     }
 
@@ -409,7 +422,17 @@ const server = http.createServer((req, res) => {
         });
 });
 
-attachWebSockets(server);
+const webSockets = attachWebSockets(server);
+
+installShutdown({
+    server,
+    closeSockets: webSockets.closeAll,
+    steps: [
+        ['users', users.flush],
+        ['sources', sourceWatch.save],
+        ['database', () => db.close()],
+    ],
+});
 
 process.on('uncaughtException', (err) => console.error('[uncaughtException]', err && err.stack ? err.stack : err));
 process.on('unhandledRejection', (err) => console.error('[unhandledRejection]', err && err.stack ? err.stack : err));

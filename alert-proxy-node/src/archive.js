@@ -117,6 +117,10 @@ function recordActiveAlerts(alerts) {
     );
 }
 
+function openAlertCount() {
+    return activeIds.size;
+}
+
 function upsertMany(alerts) {
     const now = Date.now();
     inTransaction(() => {
@@ -238,4 +242,4 @@ function getStats() {
     };
 }
 
-module.exports = { recordActiveAlerts, upsertMany, getPlaceAlerts, getAirRaidsSince, getAirRaidCounts, countAirRaidsAfter, getAlertsFromDay, getAlertsActiveSince, recordThreats, pruneOldThreats, pruneOld, getStats, getThreatsSince, getAlertStartsSince };
+module.exports = { recordActiveAlerts, openAlertCount, upsertMany, getPlaceAlerts, getAirRaidsSince, getAirRaidCounts, countAirRaidsAfter, getAlertsFromDay, getAlertsActiveSince, recordThreats, pruneOldThreats, pruneOld, getStats, getThreatsSince, getAlertStartsSince };

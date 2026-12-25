@@ -69,6 +69,7 @@ function buildState() {
         source: mergedNow ? 'merged' : 'alerts.in.ua',
         dataAgeMs,
         stale: dataAgeMs === null || dataAgeMs > STALE_AFTER_MS,
+        threatsAgeMs: neptun.getThreatsAgeMs(),
         total: parsed.total,
         regions: parsed.regions,
         peaks: trends.getDailyPeaks(),
@@ -182,7 +183,7 @@ function runTick() {
     const now = Date.now();
     if (now - lastHeartbeatAt >= HEARTBEAT_MS) {
         lastHeartbeatAt = now;
-        broadcast({ type: 'ping', dataAgeMs: state.dataAgeMs, stale: state.stale });
+        broadcast({ type: 'ping', dataAgeMs: state.dataAgeMs, stale: state.stale, threatsAgeMs: state.threatsAgeMs });
     }
 }
 

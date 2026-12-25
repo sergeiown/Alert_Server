@@ -108,6 +108,12 @@ function evaluate(status, flags) {
         add(level, 'occupied-data-old', `DeepState mirror has not published a new file for ${status.occupied.dataAgeDays} days (latest ${status.occupied.date})`, { days: status.occupied.dataAgeDays, date: status.occupied.date });
     }
 
+    const broken = status.sources ? status.sources.broken : [];
+    if (broken.length) {
+        const list = broken.map((source) => `${source.name}${source.path ? ` (${source.path})` : ''}`).join(', ');
+        add(broken.some((source) => source.official) ? 'crit' : 'warn', 'source-contract', `the answer format changed, expected fields are missing: ${list}`, { sources: broken });
+    }
+
     const kyiv = status.kyiv;
     if (kyiv && kyiv.configured === false) {
         add('info', 'kyiv-no-source', 'Kyiv monitoring source is not configured, the Kyiv view uses Neptun');

@@ -4,7 +4,7 @@
 const store = require('./store');
 const lib = require('./lib');
 const archive = require('./archive');
-const { communityOfCity } = require('./locations');
+const { countsOnItsOwn } = require('./locations');
 const { describePlace } = require('./forecastPlaces');
 const { isSeparate } = require('./separateCities');
 
@@ -100,7 +100,7 @@ function computeToday() {
     const alerts = archive
         .getAlertsFromDay(dayBefore)
         .filter((alert) => {
-            if (alert.deleted_at || !alert.started_at) return false;
+            if (alert.deleted_at || !alert.started_at || !countsOnItsOwn(alert)) return false;
             const startedDay = lib.kyivDateKey(new Date(alert.started_at));
             if (startedDay === today) return true;
             if (startedDay > today) return false;
@@ -122,7 +122,7 @@ function concernsPlaces(uids) {
     const places = uids.map((uid) => describePlace(uid, isSeparate));
     const regionNames = new Set(places.map((place) => place.stateName).filter(Boolean));
     const alertUids = new Set(places.filter((place) => !place.stateName).flatMap((place) => place.alertUids));
-    return (alert) => !communityOfCity(alert.location_uid) && (regionNames.has(alert.location_oblast) || alertUids.has(String(alert.location_uid)));
+    return (alert) => regionNames.has(alert.location_oblast) || alertUids.has(String(alert.location_uid));
 }
 
 function getTodayStats(monitoredUids) {
