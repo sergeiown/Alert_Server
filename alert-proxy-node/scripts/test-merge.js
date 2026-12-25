@@ -335,3 +335,19 @@ run('malformed UkraineAlarm and Neptun payloads never break the merge', () => {
         });
     });
 });
+
+run('a district alert names the cities inside it that are alerted on their own', () => {
+    const separate = [VINNYTSIA_COMMUNITY, '5154'];
+    const merger = () => createMerger({ cfg, directory, separateInside: (uid) => (uid === VINNYTSIA_DISTRICT ? separate : []) });
+    const np = { payload: { raions: [{ name: DISTRICT_NAME, oblast: STATE_NAME, since: iso(T0) }], oblasts: [] } };
+
+    const official = merger().update(T0, sources({ now: T0, ia: { alerts: [iaAlert(VINNYTSIA_DISTRICT), iaAlert(VINNYTSIA_COMMUNITY), iaAlert(VINNYTSIA_DISTRICT, { alert_type: 'chemical' })] }, ua: { regions: [] }, np }));
+    const byId = new Map(official.alerts.map((alert) => [alert.id, alert]));
+    assert.deepStrictEqual(byId.get(`m-${VINNYTSIA_DISTRICT}-air_raid`).except_uids, separate);
+    assert.ok(!('except_uids' in byId.get(`m-${VINNYTSIA_COMMUNITY}-air_raid`)));
+    assert.ok(!('except_uids' in byId.get(`m-${VINNYTSIA_DISTRICT}-chemical`)));
+
+    const onlyNeptun = merger().update(T0, sources({ now: T0, np }));
+    assert.deepStrictEqual(onlyNeptun.alerts.map((alert) => [alert.location_uid, 'except_uids' in alert]), [[VINNYTSIA_DISTRICT, false]]);
+    assert.ok(!('except_uids' in newMerger().update(T0, sources({ now: T0, ia: { alerts: [iaAlert(VINNYTSIA_DISTRICT)] } })).alerts[0]));
+});

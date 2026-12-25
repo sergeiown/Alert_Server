@@ -3,6 +3,8 @@
 
 const tree = require('../resources/locations.json');
 
+const CITY_UID_OFFSET = 5000;
+
 let lookup = null;
 
 function build() {
@@ -47,4 +49,14 @@ function getLocationLookup() {
     return lookup;
 }
 
-module.exports = { getLocationLookup };
+function communityOfCity(cityUid) {
+    const uid = String(Number(cityUid) - CITY_UID_OFFSET);
+    const info = getLocationLookup().get(uid);
+    return info && info.type === 'community' ? uid : null;
+}
+
+function cityOfCommunity(communityUid) {
+    return String(Number(communityUid) + CITY_UID_OFFSET);
+}
+
+module.exports = { getLocationLookup, communityOfCity, cityOfCommunity };

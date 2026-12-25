@@ -106,7 +106,7 @@ function worseLevel(current, candidate) {
 
 const listOf = (value) => (Array.isArray(value) ? value : []);
 
-function createMerger({ cfg = loadConfig(), directory, log = () => {} }) {
+function createMerger({ cfg = loadConfig(), directory, log = () => {}, separateInside = () => [] }) {
     const shown = new Map();
     const uaOnlySince = new Map();
     const stuckLogged = new Set();
@@ -251,6 +251,8 @@ function createMerger({ cfg = loadConfig(), directory, log = () => {} }) {
         if (location.oblast) composed.location_oblast = location.oblast;
         if (location.type) composed.location_type = location.type;
         if (entry.ia && entry.ia.alert.notes) composed.notes = entry.ia.alert.notes;
+        const separate = entry.type === 'air_raid' && (entry.ia || entry.ua) ? separateInside(entry.uid) : [];
+        if (separate.length) composed.except_uids = separate;
         return composed;
     }
 

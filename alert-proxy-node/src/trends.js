@@ -4,6 +4,9 @@
 const store = require('./store');
 const lib = require('./lib');
 const archive = require('./archive');
+const { communityOfCity } = require('./locations');
+const { describePlace } = require('./forecastPlaces');
+const { isSeparate } = require('./separateCities');
 
 const PEAKS_KEY = 'dailyPeaks';
 const BACKFILL_KEY = 'historyBackfill';
@@ -115,19 +118,23 @@ function computeToday() {
     return { date: today, alerts, byHour, byOblast };
 }
 
+function concernsPlaces(uids) {
+    const places = uids.map((uid) => describePlace(uid, isSeparate));
+    const regionNames = new Set(places.map((place) => place.stateName).filter(Boolean));
+    const alertUids = new Set(places.filter((place) => !place.stateName).flatMap((place) => place.alertUids));
+    return (alert) => !communityOfCity(alert.location_uid) && (regionNames.has(alert.location_oblast) || alertUids.has(String(alert.location_uid)));
+}
+
 function getTodayStats(monitoredUids) {
     if (!todayCache || Date.now() - todayCache.at >= TODAY_CACHE_TTL_MS || todayCache.data.date !== lib.kyivDateKey(new Date())) {
         todayCache = { at: Date.now(), data: computeToday() };
     }
     const { date, alerts, byHour, byOblast } = todayCache.data;
 
-    const monitored = new Set((monitoredUids || []).map(String));
     const byLocation = new Map();
-    alerts.forEach((alert) => {
-        if (alert.location_uid && monitored.has(String(alert.location_uid))) {
-            const label = alert.location_title || String(alert.location_uid);
-            byLocation.set(label, (byLocation.get(label) || 0) + 1);
-        }
+    alerts.filter(concernsPlaces(monitoredUids || [])).forEach((alert) => {
+        const label = alert.location_title || String(alert.location_uid);
+        byLocation.set(label, (byLocation.get(label) || 0) + 1);
     });
 
     const complete = isBackfillComplete();

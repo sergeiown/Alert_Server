@@ -131,6 +131,8 @@ const ALERT_COLUMNS = 'id, location_uid, location_title, location_oblast, alert_
 const selectByRegion = db.prepare('SELECT alert_type, started_at, finished_at FROM alert_events WHERE location_oblast = ? AND deleted_at IS NULL');
 const selectByUids = db.prepare('SELECT alert_type, started_at, finished_at FROM alert_events WHERE location_uid IN (SELECT value FROM json_each(?)) AND deleted_at IS NULL');
 const selectAirRaidsSince = db.prepare("SELECT location_oblast, started_at, finished_at FROM alert_events WHERE location_oblast IN (SELECT value FROM json_each(?)) AND started_at >= ? AND alert_type = 'air_raid' AND deleted_at IS NULL");
+const selectAirRaidCounts = db.prepare("SELECT location_uid AS uid, COUNT(*) AS count, MAX(started_at) AS lastStartedAt, SUM(finished_at IS NULL) AS open FROM alert_events WHERE location_uid IN (SELECT value FROM json_each(?)) AND started_at >= ? AND alert_type = 'air_raid' AND deleted_at IS NULL GROUP BY location_uid");
+const selectAirRaidsAfter = db.prepare("SELECT COUNT(*) AS count FROM alert_events WHERE location_uid = ? AND started_at > ? AND alert_type = 'air_raid' AND deleted_at IS NULL");
 const selectFromDay = db.prepare(`SELECT ${ALERT_COLUMNS} FROM alert_events WHERE started_at >= ?`);
 const selectActiveSince = db.prepare(`SELECT ${ALERT_COLUMNS} FROM alert_events WHERE deleted_at IS NULL AND (finished_at IS NULL OR finished_at > ?)`);
 
@@ -140,6 +142,14 @@ function getPlaceAlerts({ stateName, alertUids }) {
 
 function getAirRaidsSince(stateNames, sinceIso) {
     return selectAirRaidsSince.all(JSON.stringify(stateNames), sinceIso);
+}
+
+function getAirRaidCounts(uids, sinceIso) {
+    return selectAirRaidCounts.all(JSON.stringify(uids), sinceIso);
+}
+
+function countAirRaidsAfter(uid, afterIso) {
+    return selectAirRaidsAfter.get(uid, afterIso).count;
 }
 
 function getAlertsFromDay(dayKey) {
@@ -228,4 +238,4 @@ function getStats() {
     };
 }
 
-module.exports = { recordActiveAlerts, upsertMany, getPlaceAlerts, getAirRaidsSince, getAlertsFromDay, getAlertsActiveSince, recordThreats, pruneOldThreats, pruneOld, getStats, getThreatsSince, getAlertStartsSince };
+module.exports = { recordActiveAlerts, upsertMany, getPlaceAlerts, getAirRaidsSince, getAirRaidCounts, countAirRaidsAfter, getAlertsFromDay, getAlertsActiveSince, recordThreats, pruneOldThreats, pruneOld, getStats, getThreatsSince, getAlertStartsSince };

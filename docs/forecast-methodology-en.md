@@ -15,7 +15,7 @@ The alert history lives in one archive on the project's server, not on each comp
 
 The app keeps no history of its own. It asks the server for a finished forecast for each of your regions.
 
-**Which alerts count for a place?** All that cover it. A region counts everything inside it. A district also counts alerts declared for the whole region and for the communities inside the district. A community counts the alerts of its district and its region.
+**Which alerts count for a place?** All that cover it. A region counts everything inside it. A district also counts alerts declared for the whole region and for the communities inside the district. A community counts the alerts of its district and its region. The exception is a big city that gets alerts of its own, such as Kharkiv or Mykolaiv: it counts only those and the alerts of the whole region. Which cities live like that is not a fixed list, the server works it out from the last two weeks of the archive.
 
 **One raid, one wave.** Several districts often declare the same raid within seconds of each other. Alerts of one type that start within three minutes are counted as one, otherwise a single raid would look like ten.
 

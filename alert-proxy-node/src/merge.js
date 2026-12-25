@@ -8,6 +8,7 @@ const store = require('./store');
 const perfStats = require('./perfStats');
 const regions = require('./regions');
 const trends = require('./trends');
+const { separateInside } = require('./separateCities');
 const { loadConfig, buildDirectory, createMerger, canPublishFirst, signatureOf } = require('./mergeCore');
 const tree = require('../resources/locations.json');
 
@@ -19,7 +20,7 @@ const CURRENT_MAX_AGE_MS = 1500;
 
 const cfg = loadConfig();
 const directory = buildDirectory(tree);
-const merger = createMerger({ cfg, directory, log: (message) => console.warn(`[merge] ${message}`) });
+const merger = createMerger({ cfg, directory, log: (message) => console.warn(`[merge] ${message}`), separateInside });
 
 const cache = { iaBody: null, iaAlerts: [], npBody: null, npPayload: null };
 

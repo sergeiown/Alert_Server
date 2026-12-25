@@ -42,7 +42,7 @@ function loadUnits(dbPath, fromMs, toMs) {
         push(byState, row.location_oblast, row);
         push(byLocation, String(row.location_uid), row);
     });
-    const places = [...Object.keys(states), ...[...getLocationLookup()].filter(([, info]) => info.type === 'district').map(([uid]) => uid)].map(describePlace);
+    const places = [...Object.keys(states), ...[...getLocationLookup()].filter(([, info]) => info.type === 'district').map(([uid]) => uid)].map((uid) => describePlace(uid));
     const units = new Map();
     places.forEach((place) => {
         const placeRows = place.stateName ? byState.get(place.stateName) || [] : place.alertUids.flatMap((uid) => byLocation.get(uid) || []);

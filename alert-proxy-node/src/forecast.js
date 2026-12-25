@@ -5,6 +5,7 @@ const { setImmediate: letOthersRun } = require('node:timers/promises');
 const archive = require('./archive');
 const lib = require('./lib');
 const { describePlace } = require('./forecastPlaces');
+const { isSeparate } = require('./separateCities');
 const { describeCountry, surroundingsOf } = require('./forecastPredictor');
 const { readAlerts, collapseWaves, timelineOf, computeStats, RECENT_MS } = require('./forecastModel');
 const weights = require('../resources/forecast-model.json');
@@ -65,7 +66,7 @@ function countAllTime(waves, nowMs) {
 
 function compute(uid) {
     const nowMs = Date.now();
-    const place = describePlace(uid);
+    const place = describePlace(uid, isSeparate);
     const alerts = readAlerts(archive.getPlaceAlerts(place));
     const waves = collapseWaves(alerts);
 

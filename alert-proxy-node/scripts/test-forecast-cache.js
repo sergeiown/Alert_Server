@@ -20,6 +20,8 @@ require.cache[archivePath] = {
             countryCalls += 1;
             return [];
         },
+        getAirRaidCounts: () => [],
+        countAirRaidsAfter: () => 0,
     },
 };
 
