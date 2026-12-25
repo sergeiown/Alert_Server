@@ -1,6 +1,8 @@
 // Copyright (c) 2024-2026 Serhii I. Myshko
 // Licensed under the MIT License. See LICENSE for details.
 
+import { clockNow } from './clock.js';
+
 function formatDuration(ms, strings) {
     const totalMinutes = Math.round(ms / 60000);
     const days = Math.floor(totalMinutes / (60 * 24));
@@ -68,7 +70,7 @@ function alertPopupHtml(displayName, startedAt, alertTypeName, strings, language
     }
 
     const startedTime = formatStartedAt(startedAt, locale);
-    const duration = formatDuration(Date.now() - new Date(startedAt).getTime(), strings);
+    const duration = formatDuration(clockNow() - new Date(startedAt).getTime(), strings);
     const typeLine =
         threatLines && threatLines.length
             ? threatLines

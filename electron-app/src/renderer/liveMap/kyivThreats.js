@@ -3,6 +3,7 @@
 
 import { originEnglish } from './originName.js';
 import { CITY_BORDERS } from './cityBorders.js';
+import { clockNow } from './clock.js';
 
 const KYIV_CENTER = [50.45003, 30.52414];
 const EDGE_KM = 24;
@@ -604,7 +605,7 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
     const renderFeed = (shownBadges) => {
         const feed = (state.data && state.data.feed) || [];
         const open = state.feedOpen;
-        const fresh = feed.filter((n) => Date.now() - Date.parse(n.at) < FRESH_MS);
+        const fresh = feed.filter((n) => clockNow() - Date.parse(n.at) < FRESH_MS);
         const selTrack = state.selectedId ? published().find((x) => x.id === state.selectedId) : null;
         const selRef = selTrack && selTrack.ref ? selTrack.ref : null;
         let shown = open ? feed : fresh.slice(0, 3);
@@ -666,7 +667,7 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
             infoBox.hidden = true;
             return;
         }
-        const nowMs = Date.now();
+        const nowMs = clockNow();
         const clock = (iso) => (iso ? new Date(iso).toLocaleTimeString(d.locale, { timeZone: 'Europe/Kyiv', hour: '2-digit', minute: '2-digit' }) : null);
         const ago = (iso) => {
             const sec = Math.max(0, Math.round((nowMs - Date.parse(iso)) / 1000));
@@ -764,7 +765,7 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
             publishLegend();
             return;
         }
-        const now = Date.now();
+        const now = clockNow();
         const previous = markers;
         layers.tracks.clearLayers();
         markers = new Map();
@@ -796,7 +797,7 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
 
     const tick = () => {
         if (!state.active || state.source !== 'primary' || state.hidden) return;
-        const now = Date.now();
+        const now = clockNow();
         for (const { marker, track, fixed } of markers.values()) {
             if (fixed) continue;
             const est = estimateOf(track, now);

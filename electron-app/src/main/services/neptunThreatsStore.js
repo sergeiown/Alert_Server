@@ -21,6 +21,7 @@ const LOG_MIN_INTERVAL_MS = 60000;
 const LOG_UNCHANGED_INTERVAL_MS = 10 * 60 * 1000;
 
 let latestThreats = [];
+let confirmedAt = null;
 let threatsById = new Map();
 const outage = createOutageLog({ label: 'Neptun threats', log: (message) => logEvent(message, 'NETWORK') });
 let socket = null;
@@ -58,6 +59,15 @@ function scheduleReconnect() {
 
 function getLatestThreats() {
     return latestThreats;
+}
+
+function getThreatsConfirmedAt() {
+    return confirmedAt;
+}
+
+function noteConfirmation({ type, sourceAgeMs } = {}) {
+    if (type === 'heartbeat' && sourceAgeMs === null) return;
+    confirmedAt = Date.now() - (Number.isFinite(sourceAgeMs) ? sourceAgeMs : 0);
 }
 
 function publishThreats(threats) {
@@ -124,6 +134,7 @@ async function fetchSnapshot() {
         }
         const data = await response.json();
         applySnapshot(data.threats);
+        noteConfirmation();
         maybeLogUpdate();
         publishThreats(Array.from(threatsById.values()));
     } catch (err) {
@@ -203,6 +214,7 @@ function connect() {
             return;
         }
 
+        noteConfirmation(message);
         switch (message.type) {
             case 'snapshot':
                 stopFallbackPolling();
@@ -248,4 +260,4 @@ function reconnectNeptunThreats() {
     connect();
 }
 
-module.exports = { startNeptunThreatsTracking, reconnectNeptunThreats, getLatestThreats };
+module.exports = { startNeptunThreatsTracking, reconnectNeptunThreats, getLatestThreats, getThreatsConfirmedAt };

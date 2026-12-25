@@ -1,6 +1,6 @@
 {
   "name": "alert-server",
-  "version": "6.2.5",
+  "version": "6.2.6",
   "private": true,
   "description": "Air-raid alerts for Ukraine: three merged sources, notifications, live threat map, forecast and trends",
   "author": "Serhii I. Myshko",

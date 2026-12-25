@@ -63,7 +63,11 @@ function setupFeedback(strings) {
     const setKind = (value) => {
         kind = value;
         textInput.placeholder = strings[PLACEHOLDER_KEYS[value]] || strings.feedbackPlaceholderOther;
-        kindButtons.forEach((button) => button.classList.toggle('active', button.dataset.kind === value));
+        kindButtons.forEach((button) => {
+            const chosen = button.dataset.kind === value;
+            button.classList.toggle('active', chosen);
+            button.setAttribute('aria-pressed', String(chosen));
+        });
     };
 
     const showStatus = (message) => {

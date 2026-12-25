@@ -122,5 +122,18 @@ check('a drop and two failed attempts after it switch the client to the direct c
     assert.strictEqual(isDirect(last()), true);
 });
 
+check('the time of the last confirmation follows the source, not only the connection', () => {
+    const minutesAgo = () => Math.round((Date.now() - store.getThreatsConfirmedAt()) / 60000);
+    const say = (message) => last().emit('message', { data: JSON.stringify(message) });
+    say({ type: 'snapshot', data: { threats: [] } });
+    assert.strictEqual(minutesAgo(), 0);
+    say({ type: 'heartbeat', sourceAgeMs: 12 * 60000 });
+    assert.strictEqual(minutesAgo(), 12);
+    say({ type: 'heartbeat', sourceAgeMs: null });
+    assert.strictEqual(minutesAgo(), 12);
+    say({ type: 'heartbeat' });
+    assert.strictEqual(minutesAgo(), 0);
+});
+
 global.setTimeout = realSetTimeout;
 process.exit(0);

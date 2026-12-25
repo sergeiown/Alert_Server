@@ -2,6 +2,10 @@
 <html lang="uk">
 <head>
     <meta charset="UTF-8" />
+    <meta
+        http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none';"
+    />
     <title>Alert Server</title>
     <link rel="stylesheet" href="../shared/fonts/fonts.css" />
     <link rel="stylesheet" href="../shared/ui.css" />
@@ -45,7 +49,7 @@
     <div id="feedbackOverlay" class="ui-overlay" hidden>
         <form id="feedbackForm" class="ui-card" novalidate>
             <h2 id="feedbackTitle" class="ui-card-title"></h2>
-            <div id="feedbackKinds" class="ui-tabs" role="radiogroup">
+            <div id="feedbackKinds" class="ui-tabs" role="group" aria-labelledby="feedbackTitle">
                 <button type="button" class="ui-tab active" data-kind="idea" id="kindIdea"></button>
                 <button type="button" class="ui-tab" data-kind="problem" id="kindProblem"></button>
                 <button type="button" class="ui-tab" data-kind="other" id="kindOther"></button>

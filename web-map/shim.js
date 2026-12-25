@@ -70,9 +70,26 @@
     let pollTimer = null;
     const statusListeners = [];
     const connection = { live: false, stale: true };
+    const CLOCK_SAMPLES = 9;
+    const clockOffsets = [];
+    let threatsConfirmedAt = null;
+
+    function noteServerTime(response, startedAt) {
+        const offset = Date.parse(response.headers.get('Date')) + 500 - (startedAt + Date.now()) / 2;
+        if (!Number.isFinite(offset) || Date.now() - startedAt > 5000) return;
+        clockOffsets.push(offset);
+        if (clockOffsets.length > CLOCK_SAMPLES) clockOffsets.shift();
+    }
+
+    function noteThreatsAge(ageMs) {
+        if (Number.isFinite(ageMs)) threatsConfirmedAt = Date.now() - ageMs;
+        else if (ageMs === undefined) threatsConfirmedAt = Date.now();
+    }
 
     function fetchJson(url) {
+        const startedAt = Date.now();
         return fetch(url, { cache: 'no-cache' }).then((response) => {
+            noteServerTime(response, startedAt);
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             return response.json();
         });
@@ -104,6 +121,7 @@
         features = next.features || features;
         if (features.kyiv) startKyivPolling();
         connection.stale = Boolean(next.stale);
+        noteThreatsAge(next.threatsAgeMs);
         notifyStatus();
     }
 
@@ -198,6 +216,7 @@
             else if (message.type === 'threats') applyThreats(message.data);
             else if (message.type === 'ping') {
                 connection.stale = Boolean(message.stale);
+                noteThreatsAge(message.threatsAgeMs);
                 notifyStatus();
             }
         });
@@ -432,6 +451,13 @@
             return ready.then(() => {
                 return threats;
             });
+        },
+        getThreatsConfirmedAt () {
+            return ready.then(() => (features.threats ? threatsConfirmedAt : Date.now()));
+        },
+        getClockOffset () {
+            const sorted = [...clockOffsets].sort((a, b) => a - b);
+            return Promise.resolve(sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0);
         },
         onThreatsUpdated (callback) {
             threatListeners.push(callback);

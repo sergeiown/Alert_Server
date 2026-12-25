@@ -24,3 +24,5 @@ publish:
     provider: github
     owner: sergeiown
     repo: Alert_Server
+    publisherName:
+        - Serhii Myshko

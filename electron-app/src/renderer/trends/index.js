@@ -489,8 +489,12 @@ function buildTabs(strings, onSelect) {
         const button = document.createElement('button');
         button.className = index === 0 ? 'tab active' : 'tab';
         button.textContent = label;
+        button.setAttribute('aria-pressed', String(index === 0));
         button.addEventListener('click', () => {
-            buttons.forEach((other) => other.classList.toggle('active', other === button));
+            buttons.forEach((other) => {
+                other.classList.toggle('active', other === button);
+                other.setAttribute('aria-pressed', String(other === button));
+            });
             onSelect(key);
         });
         bar.appendChild(button);

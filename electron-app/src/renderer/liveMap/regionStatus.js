@@ -28,6 +28,7 @@ import { RAION_MIN_ZOOM, FILL_HIDE_ZOOM } from './zoomTiers.js';
 import { RAION_EN_BY_UK } from './raionLabels.js';
 import { oblastDisplayName, raionDisplayName } from './regionNameUtils.js';
 import { pulseLayerStyle, PULSE_TOTAL_MS } from './alertFillPulse.js';
+import { clockNow } from './clock.js';
 
 const RESHADE_MS = 60000;
 const TIER_MS = 30 * 60 * 1000;
@@ -323,7 +324,7 @@ const RegionStatusLayer = L.LayerGroup.extend({
     _render: function () {
         this._wantedKeys = new Set();
         if (this._map) ensureDualLevelPattern(this._map);
-        const now = Date.now();
+        const now = clockNow();
         const isEnglish = this._language === 'English';
 
         if (this._kyivModeActive) {

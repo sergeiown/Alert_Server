@@ -23,6 +23,8 @@ function startStatusBar(strings, language) {
     let threatPeakOverride = null;
     let kyivAlertPeak = 0;
     let kyivAlertCount = null;
+    let threatsNote = null;
+    let threatsHint = '';
 
     function syncStatusBarHeight() {
         document.documentElement.style.setProperty('--status-bar-height', `${statusBarEl.offsetHeight}px`);
@@ -38,9 +40,11 @@ function startStatusBar(strings, language) {
         const alertsLine = strings.liveMapStatusAlertsLine
             .replace('{alerts}', shownAlerts)
             .replace('{alertsPeak}', Math.max(shownAlertPeak, shownAlerts));
-        const threatsLine = strings.liveMapStatusThreatsLine
-            .replace('{threats}', threatCount)
-            .replace('{threatsPeak}', Math.max(threatPeakOverride === null ? threatPeak : threatPeakOverride, threatCount));
+        const threatsLine = threatsNote
+            ? threatsNote.replace('{threats}', threatCount)
+            : strings.liveMapStatusThreatsLine
+                  .replace('{threats}', threatCount)
+                  .replace('{threatsPeak}', Math.max(threatPeakOverride === null ? threatPeak : threatPeakOverride, threatCount));
 
         countEl.innerHTML = '';
         [alertsLine, threatsLine].forEach((line) => {
@@ -49,6 +53,7 @@ function startStatusBar(strings, language) {
             row.textContent = line;
             countEl.appendChild(row);
         });
+        countEl.lastChild.title = threatsHint;
         syncStatusBarHeight();
     }
 
@@ -78,12 +83,21 @@ function startStatusBar(strings, language) {
         renderCounts();
     }
 
+    function setThreatsState({ missing, since }) {
+        const time = since && new Date(since).toLocaleTimeString(language === 'English' ? 'en-GB' : 'uk-UA', { hour: '2-digit', minute: '2-digit' });
+        const note = missing ? strings.liveMapStatusThreatsMissing : since ? strings.liveMapStatusThreatsStale.replace('{time}', time) : null;
+        if (note === threatsNote) return;
+        threatsNote = note;
+        threatsHint = since ? strings.liveMapStatusThreatsStaleHint : '';
+        renderCounts();
+    }
+
     function setKyivAlertCount(count) {
         kyivAlertCount = Number.isFinite(count) ? count : null;
         renderCounts();
     }
 
-    return { setThreatCount, setThreatPeakOverride, setKyivAlertCount, refreshAlertCount };
+    return { setThreatCount, setThreatPeakOverride, setThreatsState, setKyivAlertCount, refreshAlertCount };
 }
 
 export { startStatusBar };

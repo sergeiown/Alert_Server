@@ -20,6 +20,7 @@ import {
 } from './alertedRegionsStore.js';
 import { alertPopupHtml } from './alertPopup.js';
 import { oblastDisplayName } from './regionNameUtils.js';
+import { clockNow } from './clock.js';
 
 const CITIES = [
     { lat: 50.4501, lng: 30.5234, uk: 'Київ', en: 'Kyiv', oblast: 'Київ', raion: null },
@@ -103,7 +104,7 @@ function resolveCityAlert(city) {
 
 function borderStyle(neutralColor, alert, hideFill = false) {
     const alerted = Boolean(alert.startedAt);
-    const fillColor = alerted ? shadeFor(alert.startedAt, Date.now(), alert.alertLevel) : neutralColor;
+    const fillColor = alerted ? shadeFor(alert.startedAt, clockNow(), alert.alertLevel) : neutralColor;
     return {
         className: 'alert-status-shape',
         color: neutralColor,

@@ -6,6 +6,7 @@ import { normalizeOblastName, oblastDisplayName } from './regionNameUtils.js';
 import { transliterate } from './transliterate.js';
 import { RAION_MIN_ZOOM } from './zoomTiers.js';
 import { KYIV_RAION_BORDERS } from './kyivRaionBorders.js';
+import { clockNow } from './clock.js';
 
 function ringContains(ring, lat, lng) {
     let inside = false;
@@ -701,7 +702,7 @@ function startNeptunLayer(map, strings, language, onCountChange, readyPromise) {
     }
 
     function withMotion(threat, serverUpdate) {
-        const now = Date.now();
+        const now = clockNow();
         const id = threat.id;
         let [lat, lon] = predictedPosition(threat, now);
 
@@ -987,7 +988,7 @@ function startNeptunLayer(map, strings, language, onCountChange, readyPromise) {
 
         let value;
         const updated = Date.parse(threat.updatedAt || threat.confirmedAt);
-        const fresh = !Number.isFinite(updated) || Date.now() - updated <= INFER_MAX_AGE_MS;
+        const fresh = !Number.isFinite(updated) || clockNow() - updated <= INFER_MAX_AGE_MS;
         const fixes = fresh ? trailFixes(threat) : null;
         if (fixes && fixes.length) {
             const here = [threat.lat, threat.lon];
@@ -1011,7 +1012,7 @@ function startNeptunLayer(map, strings, language, onCountChange, readyPromise) {
         const drift = driftById.get(threat.id);
         if (!drift || threat.status !== 'active') return [];
 
-        const ageMin = (Date.now() - drift.anchorMs) / 60000;
+        const ageMin = (clockNow() - drift.anchorMs) / 60000;
         if (ageMin >= (DRIFT_LIMIT_MIN[drift.type] ?? 6)) return [];
 
         let turnPerKm = 0;

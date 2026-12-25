@@ -121,8 +121,10 @@ function buildRow(region) {
 }
 
 function syncToggle() {
-    tilesButton.classList.toggle('active', viewMode === 'tiles');
-    listButton.classList.toggle('active', viewMode === 'list');
+    [[tilesButton, 'tiles'], [listButton, 'list']].forEach(([button, mode]) => {
+        button.classList.toggle('active', viewMode === mode);
+        button.setAttribute('aria-pressed', String(viewMode === mode));
+    });
     list.className = viewMode === 'tiles' ? 'tiles' : 'rows';
 }
 

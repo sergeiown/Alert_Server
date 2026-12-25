@@ -2,6 +2,10 @@
 <html lang="uk">
 <head>
     <meta charset="UTF-8" />
+    <meta
+        http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none';"
+    />
     <title>Alert Server</title>
     <link rel="stylesheet" href="../shared/fonts/fonts.css" />
     <link rel="stylesheet" href="../shared/ui.css" />
@@ -20,7 +24,7 @@
     </section>
     <div id="toolbar">
         <h2 id="locationsTitle"></h2>
-        <div id="viewToggle" class="ui-tabs" role="group">
+        <div id="viewToggle" class="ui-tabs" role="group" aria-labelledby="locationsTitle">
             <button id="viewTiles" type="button" class="ui-tab active"></button>
             <button id="viewList" type="button" class="ui-tab"></button>
         </div>

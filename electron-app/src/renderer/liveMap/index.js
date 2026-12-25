@@ -21,6 +21,7 @@ import { createKyivRaionLabels } from './kyivRaionLabels.js';
 import { UKRAINE_OUTLINE } from './ukraineOutline.js';
 import { metersPerPixel } from './outlineOffset.js';
 import { OUTLINE_OFFSETS } from './outlineOffsets.js';
+import { watchThreatsFreshness } from './threatsFreshness.js';
 
 const UKRAINE_BOUNDS = [
     [44.387017, 22.138577],
@@ -926,7 +927,18 @@ async function main() {
         threatsLayer.setSuppressed(primary, primary ? kyivLegendHtml : null);
         if (!primary) statusBar.setThreatPeakOverride(null);
         syncThreatAttribution();
+        syncThreatsFreshness();
     };
+    let threatsState = {};
+    const syncThreatsFreshness = () => {
+        const ownSource = kyivModeActive && kyivThreatsLayer && kyivThreatsLayer.isPrimary();
+        statusBar.setThreatsState(ownSource ? {} : threatsState);
+        map.getContainer().classList.toggle('threats-outdated', !ownSource && Boolean(threatsState.since));
+    };
+    watchThreatsFreshness((state) => {
+        threatsState = state;
+        syncThreatsFreshness();
+    });
     const KYIV_FEED_STORE = 'alertServer.kyivFeedVisible';
     const kyivFeedLayer = L.layerGroup();
     const setKyivFeed = (visible) => {

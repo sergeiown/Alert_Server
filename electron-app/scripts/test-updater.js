@@ -117,6 +117,20 @@ process.on('unhandledRejection', (reason) => unhandled.push(reason));
 
     reset();
     policy = 'optional';
+    windowIsOpen = true;
+    downloadResult = () => {
+        const error = Object.assign(new Error('New version 6.2.5 is not signed by the application owner: no signature'), { code: 'ERR_UPDATER_INVALID_SIGNATURE' });
+        autoUpdater.emit('error', error);
+        return Promise.reject(error);
+    };
+    await offer();
+    assert.match(calls.failures[0].body, /не пройшов перевірку підпису/);
+    assert.deepStrictEqual([calls.failures.length, calls.installs], [1, 0]);
+    assert.strictEqual(await autoUpdater.verifyUpdateCodeSignature(['any name'], __filename), 'not a Windows program');
+    console.log('ok - a file that is not signed by us is never installed, and the reason is told');
+
+    reset();
+    policy = 'optional';
     let finish;
     downloadResult = () => new Promise((resolve) => {
         finish = resolve;

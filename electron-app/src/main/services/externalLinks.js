@@ -3,6 +3,7 @@
 
 const { app, shell } = require('electron');
 const { logEvent } = require('./logger');
+const settingsStore = require('./settingsStore');
 
 function isSafeLink(url) {
     try {
@@ -21,11 +22,17 @@ function openLink(url) {
     return true;
 }
 
+function tellPageLanguage(contents) {
+    const code = settingsStore.getSettings().language === 'English' ? 'en' : 'uk';
+    contents.executeJavaScript(`document.documentElement.lang = '${code}'; true`).catch(() => {});
+}
+
 function guardNavigation() {
     app.on('web-contents-created', (event, contents) => {
         contents.on('will-navigate', (details) => details.preventDefault());
         contents.setWindowOpenHandler(() => ({ action: 'deny' }));
         contents.on('will-attach-webview', (details) => details.preventDefault());
+        contents.on('dom-ready', () => tellPageLanguage(contents));
     });
 }
 

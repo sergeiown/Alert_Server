@@ -10,6 +10,7 @@ const { getLatestMatchedAlerts } = require('./alertState');
 const { askToUpdate } = require('../windows/updatePromptWindow');
 const { fetchPolicy, resolveMode, decideOnAlert } = require('./updatePolicy');
 const { extractHighlights } = require('./releaseHighlights');
+const { findSignatureProblem } = require('./installerSignature');
 const { getDictionary } = require('../../i18n/i18n');
 const {
     openUpdateProgressWindow,
@@ -20,6 +21,7 @@ const {
 
 autoUpdater.autoDownload = false;
 autoUpdater.autoInstallOnAppQuit = true;
+autoUpdater.verifyUpdateCodeSignature = (publisherNames, file) => findSignatureProblem(file);
 
 let updateBusy = false;
 let manualCheck = false;
@@ -32,12 +34,13 @@ let retryTimer = null;
 const RETRY_MS = 15 * 60 * 1000;
 const QUIET_CHECK_MS = 60 * 1000;
 const QUIET_CHECKS_NEEDED = 5;
+const NOT_SIGNED_BY_US = 'ERR_UPDATER_INVALID_SIGNATURE';
 
 function getStrings() {
     return getDictionary(settingsStore.getSettings().language);
 }
 
-function giveUp() {
+function giveUp(error) {
     const shouldExplain = confirmedByUser;
     updateBusy = false;
     silentInstall = false;
@@ -45,7 +48,8 @@ function giveUp() {
     isInstalling = false;
     clearTemporaryTooltip();
     if (!shouldExplain) return;
-    const { updateFailedTitle: title, updateFailedBody: body } = getStrings();
+    const { updateFailedTitle: title, updateFailedBody, updateNotSignedBody } = getStrings();
+    const body = error && error.code === NOT_SIGNED_BY_US ? updateNotSignedBody : updateFailedBody;
     if (!showUpdateFailure(title, body)) new Notification({ title, body }).show();
 }
 
@@ -53,7 +57,7 @@ async function download() {
     try {
         await autoUpdater.downloadUpdate();
     } catch (err) {
-        giveUp();
+        giveUp(err);
     }
 }
 

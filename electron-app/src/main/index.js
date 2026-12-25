@@ -147,9 +147,10 @@ app.whenReady().then(() => {
     function onAlertsUpdated(sourceLabel, alertData, meta = {}) {
         if (!meta.stale) availability.noteGoodUpdate();
         const matched = filterAlerts(alertData);
+        const totalCount = Number.isFinite(alertData.officialCount) ? alertData.officialCount : alertData.alerts.length;
         discoverUnknownLocations(alertData.alerts);
         if (!meta.heartbeat) {
-            const line = `Update (${sourceLabel}): ${alertData.alerts.length} active alerts (${matched.length} in monitored regions)`;
+            const line = `Update (${sourceLabel}): ${totalCount} active alerts (${matched.length} in monitored regions)`;
             const now = Date.now();
             if (line !== lastAlertsLogLine || now - lastAlertsLogAt >= UNCHANGED_LOG_INTERVAL_MS) {
                 lastAlertsLogLine = line;
@@ -158,15 +159,15 @@ app.whenReady().then(() => {
             }
         }
         setLatestMatchedAlerts(matched);
-        setLatestTotalAlertCount(Number.isFinite(alertData.officialCount) ? alertData.officialCount : alertData.alerts.length);
+        setLatestTotalAlertCount(totalCount);
         const kyivRaions = computeKyivRaionStatuses(alertData.alerts);
         const alertedRegions = { ...computeAlertedRegions(alertData.alerts), kyivRaions };
         setLatestAlertedRegions(alertedRegions);
         markDataLoaded();
-        pushRegionsToMap(alertedRegions, alertData.alerts.length);
+        pushRegionsToMap(alertedRegions, totalCount);
         processAlerts(matched, alertData.alerts);
         processKyivDistricts(kyivRaions);
-        updateTrayState(getActiveCount(), alertData.alerts.length, worstLevelAmong(matched));
+        updateTrayState(getActiveCount(), totalCount, worstLevelAmong(matched));
 
         if (!forecastWatcherStarted) {
             forecastWatcherStarted = true;

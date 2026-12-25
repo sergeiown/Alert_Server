@@ -5,11 +5,12 @@ const { ipcMain, clipboard } = require('electron');
 const { getResourcePath } = require('../services/appPaths');
 const { getLatestTotalAlertCount, getLatestAlertedRegions, isDataLoaded } = require('../services/alertState');
 const { getLatestOccupiedTerritory } = require('../services/occupiedTerritoryStore');
-const { getLatestThreats } = require('../services/neptunThreatsStore');
+const { getLatestThreats, getThreatsConfirmedAt } = require('../services/neptunThreatsStore');
 const { getLatestKyivTracks } = require('../services/kyivTracksStore');
 const { getDailyPeaks } = require('../services/dailyPeakStore');
 const { alertTypeName } = require('../services/alertTypes');
 const { consumePendingKyivMode, consumePendingFocusRegion } = require('../windows/liveMapWindow');
+const serverClock = require('../services/serverClock');
 const settingsStore = require('../services/settingsStore');
 const { logEvent } = require('../services/logger');
 
@@ -52,6 +53,10 @@ function registerLiveMapIpc() {
     ipcMain.handle('liveMap:getOccupiedTerritory', () => getLatestOccupiedTerritory());
 
     ipcMain.handle('liveMap:getThreats', () => getLatestThreats());
+
+    ipcMain.handle('liveMap:getThreatsConfirmedAt', () => getThreatsConfirmedAt());
+
+    ipcMain.handle('liveMap:getClockOffset', () => serverClock.getOffsetMs());
 
     ipcMain.handle('liveMap:getKyivTracks', () => getLatestKyivTracks());
 
