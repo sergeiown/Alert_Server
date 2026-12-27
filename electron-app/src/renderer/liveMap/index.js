@@ -1,9 +1,8 @@
-// Copyright (c) 2024-2026 Serhii I. Myshko
+// Copyright (c) 2024-2027 Serhii I. Myshko
 // Licensed under the MIT License. See LICENSE for details.
 
 import { startNeptunLayer } from './neptun.js';
 import { startKyivThreatsLayer } from './kyivThreats.js';
-import { addRiversLayer } from './rivers.js';
 import { addLabelsLayer } from './labelsLayer.js';
 import { addWeatherLayer } from './weatherLayer.js';
 import { addRegionStatusLayer } from './regionStatus.js';
@@ -376,7 +375,6 @@ async function main() {
     }
     const kyivLabelsLayer = createKyivRaionLabels(settings.language === 'English');
 
-    let riverLayerWasOn = true;
     let occupiedTerritoryLayerWasOn = true;
 
     const WORLD_RING = [
@@ -570,7 +568,6 @@ async function main() {
 
         if (active) {
             map.removeLayer(baseMapOverlay);
-            if (riverLayerWasOn) map.removeLayer(riverLayer);
             if (occupiedTerritoryLayerWasOn) map.removeLayer(occupiedTerritoryLayer);
             kyivImageryLayer.addTo(map);
             if (kyivOsmLabelsLayer) kyivOsmLabelsLayer.addTo(map);
@@ -586,7 +583,6 @@ async function main() {
             map.removeLayer(kyivMask);
             map.removeLayer(kyivOutline);
             baseMapOverlay.addTo(map);
-            if (riverLayerWasOn) riverLayer.addTo(map);
             if (occupiedTerritoryLayerWasOn) occupiedTerritoryLayer.addTo(map);
         }
 
@@ -765,14 +761,12 @@ async function main() {
         map.getContainer().classList.toggle('kyiv-mode-active', active);
 
         if (active) {
-            riverLayerWasOn = map.hasLayer(riverLayer);
             occupiedTerritoryLayerWasOn = map.hasLayer(occupiedTerritoryLayer);
             map.attributionControl.removeAttribution(deepStateAttributionHtml);
         } else {
             map.attributionControl.addAttribution(deepStateAttributionHtml);
         }
 
-        riverLayer.options.minZoom = active ? Infinity : undefined;
         occupiedTerritoryLayer.options.minZoom = active ? Infinity : undefined;
         labelsLayer.options.minZoom = active ? Infinity : undefined;
         kyivFeedLayer.options.minZoom = active ? undefined : Infinity;
@@ -977,7 +971,6 @@ async function main() {
             syncThreatSources();
         },
     });
-    const riverLayer = SATELLITE_BASEMAP ? L.layerGroup() : addRiversLayer(map);
     const labelsLayer = addLabelsLayer(map, strings, settings.language);
     const weatherLayer = addWeatherLayer(map, strings, labelledLink(strings.liveMapWeatherAttribution, 'weatherAttribution', 'Open-Meteo'));
 
@@ -988,7 +981,6 @@ async function main() {
             [strings.liveMapLayerAlertStatus]: regionStatusLayer,
             [strings.liveMapLayerOccupiedTerritory]: occupiedTerritoryLayer,
             [strings.liveMapLayerThreats]: threatsLayer,
-            ...(SATELLITE_BASEMAP ? {} : { [strings.liveMapLayerRiver]: riverLayer }),
             [strings.liveMapLayerLabels]: labelsLayer,
             [strings.liveMapLayerWeather]: weatherLayer,
             [strings.liveMapLegendTitle]: threatsLayer.legendLayer,
@@ -1038,7 +1030,6 @@ async function main() {
                 alerts: regionStatusLayer,
                 occupied: occupiedTerritoryLayer,
                 threats: threatsLayer,
-                rivers: riverLayer,
                 labels: labelsLayer,
                 weather: weatherLayer,
                 legend: threatsLayer.legendLayer,

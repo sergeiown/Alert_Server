@@ -1,4 +1,4 @@
-// Copyright (c) 2024-2026 Serhii I. Myshko
+// Copyright (c) 2024-2027 Serhii I. Myshko
 // Licensed under the MIT License. See LICENSE for details.
 
 const http = require('node:http');
@@ -251,7 +251,7 @@ async function handleRequest(req, res) {
         send(res, {
             status: 200,
             headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-            body: JSON.stringify({ notice: clientNotice.noticeFor(clientNotice.loadNotice(), req.headers['x-client-version'] || url.searchParams.get('v')) }),
+            body: JSON.stringify({ notice: clientNotice.noticeFor(clientNotice.loadNotices(), req.headers['x-client-version'] || url.searchParams.get('v')) }),
         });
         return;
     }

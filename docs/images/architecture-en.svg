@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 916" role="img" aria-label="Alert Server architecture: external services and public reports for Kyiv feed the backend, which pushes to the desktop app with its main window and also serves the web map" font-family="'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 1008" role="img" aria-label="Alert Server architecture: alert, threat, weather and outage sources feed the backend, which pushes to the desktop app with its main window and also serves the web map" font-family="'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif">
 <style>
     .band-ext { fill: #eff6ff; stroke: #93c5fd; }
     .band-srv { fill: #fff7ed; stroke: #fdba74; }
@@ -53,7 +53,7 @@
         .title-web { fill: #67e8f9; }
     }
 </style>
-<rect class="band-ext" x="16" y="16" width="448" height="132" rx="12" stroke-width="1.5"/>
+<rect class="band-ext" x="16" y="16" width="448" height="178" rx="12" stroke-width="1.5"/>
 <text class="title-ext" x="32" y="39" font-size="13" font-weight="700" letter-spacing="0.6">EXTERNAL SERVICES</text>
 <rect class="box-ext" x="32" y="50" width="133" height="38" rx="8" stroke-width="1.5"/>
 <text class="txt-ext" x="98.5" y="74" font-size="15" text-anchor="middle">alerts.in.ua</text>
@@ -67,66 +67,76 @@
 <text class="txt-ext" x="192" y="120" font-size="15" text-anchor="middle">Kaggle</text>
 <rect class="box-ext" x="248" y="96" width="200" height="38" rx="8" stroke-width="1.5"/>
 <text class="txt-ext" x="348" y="120" font-size="15" text-anchor="middle">Public reports (Kyiv)</text>
-<line class="arrow" x1="180" y1="148" x2="180" y2="180" stroke-width="2"/>
-<path class="head" d="M174 178 L180 186 L186 178 Z"/>
-<text class="note" x="196" y="172" font-size="13">polling and streams</text>
-<rect class="band-srv" x="16" y="186" width="448" height="178" rx="12" stroke-width="1.5"/>
-<text class="title-srv" x="32" y="209" font-size="13" font-weight="700" letter-spacing="0.6">ALERT SERVER BACKEND</text>
-<rect class="box-srv" x="32" y="220" width="208" height="38" rx="8" stroke-width="1.5"/>
-<text class="txt-srv" x="136" y="244" font-size="15" text-anchor="middle">Source merge and relays</text>
-<rect class="box-srv" x="248" y="220" width="208" height="38" rx="8" stroke-width="1.5"/>
-<text class="txt-srv" x="352" y="244" font-size="15" text-anchor="middle">Alert and threat archive</text>
+<rect class="box-ext" x="32" y="142" width="96" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-ext" x="80" y="166" font-size="14" text-anchor="middle">Open-Meteo</text>
+<rect class="box-ext" x="136" y="142" width="96" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-ext" x="184" y="166" font-size="14" text-anchor="middle">MeteoAlarm</text>
+<rect class="box-ext" x="240" y="142" width="104" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-ext" x="292" y="166" font-size="13" text-anchor="middle">Utilities</text>
+<rect class="box-ext" x="352" y="142" width="96" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-ext" x="400" y="166" font-size="14" text-anchor="middle">Authorities</text>
+<line class="arrow" x1="180" y1="194" x2="180" y2="226" stroke-width="2"/>
+<path class="head" d="M174 224 L180 232 L186 224 Z"/>
+<text class="note" x="196" y="218" font-size="13">polling and streams</text>
+<rect class="band-srv" x="16" y="232" width="448" height="224" rx="12" stroke-width="1.5"/>
+<text class="title-srv" x="32" y="255" font-size="13" font-weight="700" letter-spacing="0.6">ALERT SERVER BACKEND</text>
 <rect class="box-srv" x="32" y="266" width="208" height="38" rx="8" stroke-width="1.5"/>
-<text class="txt-srv" x="136" y="290" font-size="15" text-anchor="middle">Forecast and trends</text>
+<text class="txt-srv" x="136" y="290" font-size="15" text-anchor="middle">Source merge and relays</text>
 <rect class="box-srv" x="248" y="266" width="208" height="38" rx="8" stroke-width="1.5"/>
-<text class="txt-srv" x="352" y="290" font-size="15" text-anchor="middle">Threat analytics</text>
-<rect class="box-srv" x="32" y="312" width="416" height="38" rx="8" stroke-width="1.5"/>
-<text class="txt-srv" x="240" y="336" font-size="15" text-anchor="middle">HTTPS and WebSocket API</text>
-<line class="arrow" x1="180" y1="364" x2="180" y2="396" stroke-width="2"/>
-<path class="head" d="M174 394 L180 402 L186 394 Z"/>
-<text class="note" x="196" y="380" font-size="13">WebSocket push,</text>
-<text class="note" x="196" y="396" font-size="13">polling only while it is down</text>
-<rect class="band-app" x="16" y="402" width="448" height="178" rx="12" stroke-width="1.5"/>
-<text class="title-app" x="32" y="425" font-size="13" font-weight="700" letter-spacing="0.6">DESKTOP APP (ELECTRON)</text>
-<rect class="box-app" x="32" y="436" width="208" height="38" rx="8" stroke-width="1.5"/>
-<text class="txt-app" x="136" y="460" font-size="15" text-anchor="middle">Merged stream with failover</text>
-<rect class="box-app" x="248" y="436" width="208" height="38" rx="8" stroke-width="1.5"/>
-<text class="txt-app" x="352" y="460" font-size="15" text-anchor="middle">Notifications and tray</text>
-<rect class="box-app" x="32" y="482" width="208" height="38" rx="8" stroke-width="1.5"/>
-<text class="txt-app" x="136" y="506" font-size="15" text-anchor="middle">Forecast watcher</text>
-<rect class="box-app" x="248" y="482" width="208" height="38" rx="8" stroke-width="1.5"/>
-<text class="txt-app" x="352" y="506" font-size="15" text-anchor="middle">Settings and local stores</text>
-<rect class="box-app" x="32" y="528" width="164" height="38" rx="8" stroke-width="1.5"/>
-<text class="txt-app" x="114" y="552" font-size="15" text-anchor="middle">Updater</text>
-<rect class="box-ext" x="284" y="528" width="164" height="38" rx="8" stroke-width="1.5"/>
-<text class="txt-ext" x="366" y="552" font-size="15" text-anchor="middle">GitHub Releases</text>
-<line class="arrow-dash" x1="196" y1="547" x2="274" y2="547" stroke-width="2" stroke-dasharray="5 4"/>
-<path class="head-dash" d="M272 541 L284 547 L272 553 Z"/>
-<line class="arrow" x1="180" y1="580" x2="180" y2="612" stroke-width="2"/>
-<path class="head" d="M174 610 L180 618 L186 610 Z"/>
-<text class="note" x="196" y="604" font-size="13">tray click and tiles</text>
-<rect class="band-win" x="16" y="618" width="448" height="178" rx="12" stroke-width="1.5"/>
-<text class="title-win" x="32" y="641" font-size="13" font-weight="700" letter-spacing="0.6">MAIN WINDOW (TILES HUB)</text>
-<rect class="box-win" x="32" y="652" width="133" height="38" rx="8" stroke-width="1.5"/>
-<text class="txt-win" x="98.5" y="676" font-size="15" text-anchor="middle">Current status</text>
-<rect class="box-win" x="173.5" y="652" width="133" height="38" rx="8" stroke-width="1.5"/>
-<text class="txt-win" x="240" y="676" font-size="15" text-anchor="middle">Live map</text>
-<rect class="box-win" x="315" y="652" width="133" height="38" rx="8" stroke-width="1.5"/>
-<text class="txt-win" x="381.5" y="676" font-size="15" text-anchor="middle">Forecast</text>
-<rect class="box-win" x="32" y="698" width="133" height="38" rx="8" stroke-width="1.5"/>
-<text class="txt-win" x="98.5" y="722" font-size="15" text-anchor="middle">Trends</text>
-<rect class="box-win" x="173.5" y="698" width="133" height="38" rx="8" stroke-width="1.5"/>
-<text class="txt-win" x="240" y="722" font-size="15" text-anchor="middle">Settings</text>
-<rect class="box-win" x="315" y="698" width="133" height="38" rx="8" stroke-width="1.5"/>
-<text class="txt-win" x="381.5" y="722" font-size="15" text-anchor="middle">Event log</text>
+<text class="txt-srv" x="352" y="290" font-size="15" text-anchor="middle">Alert and threat archive</text>
+<rect class="box-srv" x="32" y="312" width="208" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-srv" x="136" y="336" font-size="15" text-anchor="middle">Forecast and statistics</text>
+<rect class="box-srv" x="248" y="312" width="208" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-srv" x="352" y="336" font-size="15" text-anchor="middle">Threat analytics</text>
+<rect class="box-srv" x="32" y="358" width="416" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-srv" x="240" y="382" font-size="15" text-anchor="middle">Weather, outages, official messages</text>
+<rect class="box-srv" x="32" y="404" width="416" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-srv" x="240" y="428" font-size="15" text-anchor="middle">HTTPS and WebSocket API</text>
+<line class="arrow" x1="180" y1="456" x2="180" y2="488" stroke-width="2"/>
+<path class="head" d="M174 486 L180 494 L186 486 Z"/>
+<text class="note" x="196" y="472" font-size="13">WebSocket push,</text>
+<text class="note" x="196" y="488" font-size="13">polling only while it is down</text>
+<rect class="band-app" x="16" y="494" width="448" height="178" rx="12" stroke-width="1.5"/>
+<text class="title-app" x="32" y="517" font-size="13" font-weight="700" letter-spacing="0.6">DESKTOP APP (ELECTRON)</text>
+<rect class="box-app" x="32" y="528" width="208" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-app" x="136" y="552" font-size="15" text-anchor="middle">Merged stream with failover</text>
+<rect class="box-app" x="248" y="528" width="208" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-app" x="352" y="552" font-size="15" text-anchor="middle">Notifications and tray</text>
+<rect class="box-app" x="32" y="574" width="208" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-app" x="136" y="598" font-size="15" text-anchor="middle">Reminders and forecasts</text>
+<rect class="box-app" x="248" y="574" width="208" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-app" x="352" y="598" font-size="15" text-anchor="middle">Settings and local stores</text>
+<rect class="box-app" x="32" y="620" width="164" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-app" x="114" y="644" font-size="15" text-anchor="middle">Updater</text>
+<rect class="box-ext" x="284" y="620" width="164" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-ext" x="366" y="644" font-size="15" text-anchor="middle">GitHub Releases</text>
+<line class="arrow-dash" x1="196" y1="639" x2="274" y2="639" stroke-width="2" stroke-dasharray="5 4"/>
+<path class="head-dash" d="M272 633 L284 639 L272 645 Z"/>
+<line class="arrow" x1="180" y1="672" x2="180" y2="704" stroke-width="2"/>
+<path class="head" d="M174 702 L180 710 L186 702 Z"/>
+<text class="note" x="196" y="696" font-size="13">tray click and tiles</text>
+<rect class="band-win" x="16" y="710" width="448" height="178" rx="12" stroke-width="1.5"/>
+<text class="title-win" x="32" y="733" font-size="13" font-weight="700" letter-spacing="0.6">MAIN WINDOW (TILES HUB)</text>
 <rect class="box-win" x="32" y="744" width="133" height="38" rx="8" stroke-width="1.5"/>
-<text class="txt-win" x="98.5" y="768" font-size="15" text-anchor="middle">About</text>
-<path class="arrow" d="M464 338 H484 V866 H474" stroke-width="2" fill="none"/>
-<path class="head" d="M474 860 L466 866 L474 872 Z"/>
-<rect class="band-web" x="16" y="812" width="448" height="88" rx="12" stroke-width="1.5"/>
-<text class="title-web" x="32" y="835" font-size="13" font-weight="700" letter-spacing="0.6">WEB MAP (BROWSER)</text>
-<rect class="box-web" x="32" y="846" width="208" height="38" rx="8" stroke-width="1.5"/>
-<text class="txt-web" x="136" y="870" font-size="15" text-anchor="middle">Live map in any browser</text>
-<rect class="box-web" x="248" y="846" width="208" height="38" rx="8" stroke-width="1.5"/>
-<text class="txt-web" x="352" y="870" font-size="15" text-anchor="middle">Home Screen app on phones</text>
+<text class="txt-win" x="98.5" y="768" font-size="15" text-anchor="middle">Current status</text>
+<rect class="box-win" x="173.5" y="744" width="133" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-win" x="240" y="768" font-size="15" text-anchor="middle">Live map</text>
+<rect class="box-win" x="315" y="744" width="133" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-win" x="381.5" y="768" font-size="15" text-anchor="middle">Alert forecast</text>
+<rect class="box-win" x="32" y="790" width="133" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-win" x="98.5" y="814" font-size="15" text-anchor="middle">Information</text>
+<rect class="box-win" x="173.5" y="790" width="133" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-win" x="240" y="814" font-size="15" text-anchor="middle">Settings</text>
+<rect class="box-win" x="315" y="790" width="133" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-win" x="381.5" y="814" font-size="15" text-anchor="middle">Event log</text>
+<rect class="box-win" x="32" y="836" width="133" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-win" x="98.5" y="860" font-size="15" text-anchor="middle">About</text>
+<path class="arrow" d="M464 430 H484 V958 H474" stroke-width="2" fill="none"/>
+<path class="head" d="M474 952 L466 958 L474 964 Z"/>
+<rect class="band-web" x="16" y="904" width="448" height="88" rx="12" stroke-width="1.5"/>
+<text class="title-web" x="32" y="927" font-size="13" font-weight="700" letter-spacing="0.6">WEB MAP (BROWSER)</text>
+<rect class="box-web" x="32" y="938" width="208" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-web" x="136" y="962" font-size="15" text-anchor="middle">Live map in any browser</text>
+<rect class="box-web" x="248" y="938" width="208" height="38" rx="8" stroke-width="1.5"/>
+<text class="txt-web" x="352" y="962" font-size="15" text-anchor="middle">Home Screen app on phones</text>
 </svg>

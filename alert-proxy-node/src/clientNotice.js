@@ -1,4 +1,4 @@
-// Copyright (c) 2024-2026 Serhii I. Myshko
+// Copyright (c) 2024-2027 Serhii I. Myshko
 // Licensed under the MIT License. See LICENSE for details.
 
 const fs = require('node:fs');
@@ -8,8 +8,9 @@ const { DATA_DIR } = require('./config');
 const FILE = path.join(DATA_DIR, 'client-notice.json');
 const TEXT_MAX = 2000;
 const TITLE_MAX = 120;
+const MAX_NOTICES = 50;
 
-let cached = { mtimeMs: -1, notice: null };
+let cached = { mtimeMs: -1, notices: [] };
 
 function versionParts(version) {
     return String(version || '').split('.').map((part) => parseInt(part, 10) || 0);
@@ -53,33 +54,37 @@ function validate(raw) {
     };
 }
 
-function loadNotice(file = FILE) {
+function loadNotices(file = FILE) {
     let stat;
     try {
         stat = fs.statSync(file);
     } catch (err) {
-        cached = { mtimeMs: -1, notice: null };
-        return null;
+        cached = { mtimeMs: -1, notices: [] };
+        return cached.notices;
     }
-    if (stat.mtimeMs === cached.mtimeMs) return cached.notice;
-    let notice = null;
+    if (stat.mtimeMs === cached.mtimeMs) return cached.notices;
+    let notices = [];
     try {
-        notice = validate(JSON.parse(fs.readFileSync(file, 'utf8')));
+        notices = [JSON.parse(fs.readFileSync(file, 'utf8'))].flat().slice(0, MAX_NOTICES).map(validate).filter(Boolean);
     } catch (err) {
-        notice = null;
+        notices = [];
     }
-    cached = { mtimeMs: stat.mtimeMs, notice };
-    return notice;
+    cached = { mtimeMs: stat.mtimeMs, notices };
+    return notices;
 }
 
-function noticeFor(notice, clientVersion, now = Date.now()) {
+function isFor(notice, clientVersion, now) {
+    if (notice.from && Date.parse(notice.from) > now) return false;
+    if (notice.until && Date.parse(notice.until) <= now) return false;
+    if (notice.minVersion && (!clientVersion || compareVersions(clientVersion, notice.minVersion) < 0)) return false;
+    return !(notice.maxVersion && clientVersion && compareVersions(clientVersion, notice.maxVersion) > 0);
+}
+
+function noticeFor(notices, clientVersion, now = Date.now()) {
+    const notice = notices.find((entry) => isFor(entry, clientVersion, now));
     if (!notice) return null;
-    if (notice.from && Date.parse(notice.from) > now) return null;
-    if (notice.until && Date.parse(notice.until) <= now) return null;
-    if (notice.minVersion && (!clientVersion || compareVersions(clientVersion, notice.minVersion) < 0)) return null;
-    if (notice.maxVersion && clientVersion && compareVersions(clientVersion, notice.maxVersion) > 0) return null;
     const { minVersion, maxVersion, from, ...visible } = notice;
     return visible;
 }
 
-module.exports = { loadNotice, noticeFor, validate };
+module.exports = { loadNotices, noticeFor, validate };

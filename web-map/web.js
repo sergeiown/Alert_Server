@@ -1,4 +1,4 @@
-// Copyright (c) 2024-2026 Serhii I. Myshko
+// Copyright (c) 2024-2027 Serhii I. Myshko
 // Licensed under the MIT License. See LICENSE for details.
 
 (function () {
@@ -30,7 +30,7 @@
               frontNote: 'read from a public GitHub mirror of the DeepStateMap.live data, updated daily.',
               mapTitle: 'Map',
               mapText:
-                  'Streets, water and place names come from OpenStreetMap (ODbL) via Protomaps, ground colours from ESA WorldCover (CC BY 4.0), relief shading from Mapzen, region and district boundaries from slawomirmatuszak/ukrainian_geodata (CC BY 4.0), the river outline from Natural Earth (public domain). The map engine is Leaflet (BSD-2-Clause), the font is IBM Plex (OFL). All map files are served from the project server, so no third-party service sees who opens the map.',
+                  'Streets, water and place names come from OpenStreetMap (ODbL) via Protomaps, ground colours from ESA WorldCover (CC BY 4.0), relief shading from Mapzen, region and district boundaries from slawomirmatuszak/ukrainian_geodata (CC BY 4.0). The map engine is Leaflet (BSD-2-Clause), the font is IBM Plex (OFL). All map files are served from the project server, so no third-party service sees who opens the map.',
               privacyTitle: 'Privacy',
               privacyText:
                   'No cookies and no trackers. Your language, theme and layer choices are kept only in your browser. IP addresses are not written to logs or a database; they are held briefly in memory only to limit abusive request rates. Only anonymous per-page counters are kept.',
@@ -62,7 +62,7 @@
               frontNote: 'береться з публічного дзеркала даних DeepStateMap.live на GitHub, оновлюється щодня.',
               mapTitle: 'Мапа',
               mapText:
-                  'Вулиці, вода й назви - з OpenStreetMap (ODbL) через Protomaps, кольори поверхні - з ESA WorldCover (CC BY 4.0), тіні рельєфу - з Mapzen, кордони областей і районів - з slawomirmatuszak/ukrainian_geodata (CC BY 4.0), контур річки - з Natural Earth (суспільне надбання). Рушій мапи - Leaflet (BSD-2-Clause), шрифт - IBM Plex (OFL). Усі файли мапи віддає сервер проєкту, тож жоден сторонній сервіс не бачить, хто її відкриває.',
+                  'Вулиці, вода й назви - з OpenStreetMap (ODbL) через Protomaps, кольори поверхні - з ESA WorldCover (CC BY 4.0), тіні рельєфу - з Mapzen, кордони областей і районів - з slawomirmatuszak/ukrainian_geodata (CC BY 4.0). Рушій мапи - Leaflet (BSD-2-Clause), шрифт - IBM Plex (OFL). Усі файли мапи віддає сервер проєкту, тож жоден сторонній сервіс не бачить, хто її відкриває.',
               privacyTitle: 'Приватність',
               privacyText:
                   'Без cookies і трекерів. Вибір мови, теми та шарів зберігається лише у вашому браузері. IP-адреси не записуються в журнали чи базу даних; вони короткочасно лишаються в пам’яті лише для обмеження надмірної частоти запитів. Зберігаються тільки знеособлені лічильники за сторінками.',

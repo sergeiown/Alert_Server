@@ -1,4 +1,4 @@
-// Copyright (c) 2024-2026 Serhii I. Myshko
+// Copyright (c) 2024-2027 Serhii I. Myshko
 // Licensed under the MIT License. See LICENSE for details.
 
 const SUN = '<circle cx="24" cy="24" r="9" class="wx-sun"/><path class="wx-ray" d="M24 6v5M24 37v5M6 24h5M37 24h5M11.3 11.3l3.5 3.5M33.2 33.2l3.5 3.5M36.7 11.3l-3.5 3.5M14.8 33.2l-3.5 3.5"/>';

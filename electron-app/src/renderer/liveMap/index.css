@@ -78,9 +78,7 @@ body {
 .raion-label,
 .city-label,
 .city-dot,
-.weather-chip,
-.river-line,
-.river-area {
+.weather-chip {
     transition: opacity 0.45s ease;
 }
 
@@ -120,8 +118,6 @@ body {
 .map-transitioning .city-label,
 .map-transitioning .weather-chip,
 .map-transitioning .city-dot,
-.map-transitioning .river-line,
-.map-transitioning .river-area,
 .map-transitioning .threat-icon-wrapper,
 .map-transitioning .threat-trail,
 .map-transitioning .threat-uncertainty-circle {
@@ -146,8 +142,6 @@ body {
 .map-transitioning-instant .city-label,
 .map-transitioning-instant .weather-chip,
 .map-transitioning-instant .city-dot,
-.map-transitioning-instant .river-line,
-.map-transitioning-instant .river-area,
 .map-transitioning-instant .threat-icon-wrapper,
 .map-transitioning-instant .threat-trail,
 .map-transitioning-instant .threat-uncertainty-circle {
@@ -416,15 +410,6 @@ body {
 #neptunAttribution,
 #deepStateAttribution {
     color: inherit;
-}
-
-.river-line {
-    stroke: #3f8fc0;
-}
-
-.river-area {
-    stroke: #3f8fc0;
-    fill: #3f8fc0;
 }
 
 .map-label-anchor {
@@ -831,15 +816,6 @@ body {
         box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
     }
 
-    .river-line {
-        stroke: #6ea8fe;
-    }
-
-    .river-area {
-        stroke: #6ea8fe;
-        fill: #6ea8fe;
-    }
-
     .region-label {
         color: #e3e8ee;
         text-shadow:
@@ -1003,13 +979,6 @@ body {
     .sat-basemap .kyiv-raion-label > span {
         text-shadow: none;
     }
-}
-
-.sat-map-on .river-line,
-.sat-map-on .river-area,
-.detail-map-on .river-line,
-.detail-map-on .river-area {
-    display: none;
 }
 
 .detail-map-on .city-label,

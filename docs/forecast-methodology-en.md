@@ -69,7 +69,7 @@ In other words, the forecast knows rather well how restless a place is, and a li
 
 ## 4. What you see in the app
 
-1. **The Forecast window**, one card per region:
+1. **The Alert forecast window**, one card per region:
    - *Probability* is the chance of at least one alert within the next 3 hours. Not for the whole day, because for a busy region "today" is always 100%, which is true and useless.
    - *In about* is the median from the previous section, and *typically* is the range around it: in a quarter of the cases the alert comes before it, in a quarter after it. The range is wide because reality is. When the median is more than a day away, the text says just that instead of pretending to be precise.
    - *Estimated number of alerts today* is what has already been recorded, plus the rest of the day at a pace halfway between the last week and the last 24 hours.
@@ -86,4 +86,4 @@ Current alerts are a separate, instant channel and have nothing to do with any o
 - **The day of the week does not count.** It did in the previous version. On the archive it adds nothing.
 - **Rare situations are rare.** A busy region that stays silent for more than a day happens only a handful of times a season, so in such a lull the estimate is rougher than usual.
 - **A region is the sum of its districts.** "An alert in the region" may well be at its far end. If that matters, track your own district.
-- **Statistics always look back.** The weights are refitted from time to time and the last month always speaks the loudest, but a sudden change of habits on the other side becomes visible only after it has happened.
+- **Statistics always look back.** The weights are refitted from time to time and the last month always speaks the loudest, but a sudden change in the aggressor's shameful habits becomes visible only after it has happened.
