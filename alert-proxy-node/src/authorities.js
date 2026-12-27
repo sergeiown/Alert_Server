@@ -4,6 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { parseChannel, topicOf } = require('./authorityParse');
+const { createSourceState } = require('./sourceState');
 
 const ROUND_MS = 10 * 60 * 1000;
 const PAUSE_AFTER_REFUSAL_MS = 30 * 60 * 1000;
@@ -54,8 +55,8 @@ async function fetchPage(name) {
     return response.text();
 }
 
-function createAuthorities({ channels = CHANNELS, load = fetchPage, now = Date.now, warn = console.warn } = {}) {
-    const states = new Map(Object.keys(channels).map((name) => [name, { items: [], okAt: null, error: null }]));
+function createAuthorities({ channels = CHANNELS, load = fetchPage, now = Date.now, warn = console.warn, info } = {}) {
+    const states = new Map(Object.keys(channels).map((name) => [name, { items: [], source: createSourceState(`[authorities] ${name}`, { now, warn, info }) }]));
     const alive = (item) => now() - item.at < (LONG_TOPICS.has(item.topic) ? KEEP_LONG_MS : KEEP_MS);
 
     async function refresh(name) {
@@ -70,11 +71,10 @@ function createAuthorities({ channels = CHANNELS, load = fetchPage, now = Date.n
             const oldest = Math.min(...posts.map((post) => post.id));
             const fresh = posts.map((post) => ({ ...post, topic: topicOf(post.text) })).filter((post) => post.topic);
             state.items = [...state.items.filter((item) => item.id < oldest), ...fresh].filter(alive).sort((a, b) => b.at - a.at).slice(0, MAX_PER_CHANNEL);
-            Object.assign(state, { okAt: now(), error: null });
+            state.source.ok();
             return true;
         } catch (err) {
-            if (state.error !== err.message) warn(`[authorities] ${name}: ${err.message}`);
-            state.error = err.message;
+            state.source.fail(err.message);
             return !(err instanceof Refused);
         }
     }
@@ -82,11 +82,13 @@ function createAuthorities({ channels = CHANNELS, load = fetchPage, now = Date.n
     function restore(saved) {
         Object.entries(saved || {}).forEach(([name, entry]) => {
             if (!states.has(name) || !entry || !Array.isArray(entry.items)) return;
-            Object.assign(states.get(name), { items: entry.items.filter((item) => item && Number.isFinite(item.at) && typeof item.text === 'string' && item.topic), okAt: Number.isFinite(entry.okAt) ? entry.okAt : null });
+            const state = states.get(name);
+            state.items = entry.items.filter((item) => item && Number.isFinite(item.at) && typeof item.text === 'string' && item.topic);
+            state.source.restore(Number.isFinite(entry.okAt) ? entry.okAt : null);
         });
     }
 
-    const snapshot = () => Object.fromEntries([...states].map(([name, { items, okAt }]) => [name, { items, okAt }]));
+    const snapshot = () => Object.fromEntries([...states].map(([name, { items, source }]) => [name, { items, okAt: source.okAt }]));
 
     function describe() {
         const byText = new Map();
@@ -103,11 +105,15 @@ function createAuthorities({ channels = CHANNELS, load = fetchPage, now = Date.n
         return {
             now: now(),
             messages: [...byText.values()].sort((a, b) => b.at - a.at),
-            sources: [...states].map(([name, { okAt }]) => ({ uid: channels[name], url: `https://t.me/${name}`, checkedAt: okAt })),
+            sources: [...states].map(([name, { source }]) => ({ uid: channels[name], url: `https://t.me/${name}`, checkedAt: source.okAt })),
         };
     }
 
-    return { refresh, restore, snapshot, describe, states };
+    function getStatusInfo() {
+        return { messages: describe().messages.length, sources: [...states].map(([name, { source }]) => ({ name, ...source.describe() })) };
+    }
+
+    return { refresh, restore, snapshot, describe, states, getStatusInfo };
 }
 
 const authorities = createAuthorities();
@@ -146,4 +152,4 @@ function getResponse() {
     return { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, body: ready.body };
 }
 
-module.exports = { start, getResponse, createAuthorities, Refused, CHANNELS };
+module.exports = { start, getResponse, getStatusInfo: authorities.getStatusInfo, createAuthorities, Refused, CHANNELS };

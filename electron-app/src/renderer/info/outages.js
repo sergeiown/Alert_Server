@@ -116,7 +116,7 @@ export function buildOutagesTab({ outages, picks, mine, names }, strings, isEngl
         if (now - region.checkedAt > STALE_MS) return note(strings.infoOutageStale.replace('{time}', stamp(region.checkedAt)));
         if (region.emergency && !region.emergency.partial) return note(strings.infoOutageEmergency, 'alarm');
         if (region.emergency) note(strings.infoOutageEmergencyPart, 'alarm');
-        if (!queue) return note(strings.infoOutagePick);
+        if (!queue) return note(region.address ? strings.infoOutagePickAddress : strings.infoOutagePick);
 
         const today = region.days.find((day) => day.date === todayKey);
         const tomorrow = region.days.find((day) => day.date === tomorrowKey);
@@ -146,7 +146,7 @@ export function buildOutagesTab({ outages, picks, mine, names }, strings, isEngl
     };
 
     const bar = element('label', 'outage-add', strings.infoOutageAdd);
-    bar.appendChild(picker([['', strings.infoOutageAddEmpty], ...available.map((region) => [String(region.uid), nameOf(region.uid)])], '', (uid) => uid && onChange([...chosen, { uid: Number(uid), queue: '' }])));
+    bar.appendChild(picker([['', strings.infoOutageAddEmpty], ...available.map((region) => [String(region.uid), region.address && !region.limited ? `${nameOf(region.uid)} · ${strings.infoAddressMark}` : nameOf(region.uid)])], '', (uid) => uid && onChange([...chosen, { uid: Number(uid), queue: '' }])));
     if (chosen.length < MAX_PICKS) root.appendChild(bar);
 
     const addressLink = (uid, setQueue) => {

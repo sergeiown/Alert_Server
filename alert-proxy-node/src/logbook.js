@@ -64,10 +64,15 @@ function install() {
     };
 }
 
+function info(text) {
+    record('info', [text]);
+    console.log(text);
+}
+
 function getEvents({ level, limit } = {}) {
     const size = Math.max(1, Math.min(MAX_LIMIT, Number(limit) || DEFAULT_LIMIT));
     const rows =
-        level === 'error' || level === 'warn'
+        ['error', 'warn', 'info'].includes(level)
             ? db.prepare('SELECT id, t, level, source, message FROM log_events WHERE level = ? ORDER BY id DESC LIMIT ?').all(level, size)
             : db.prepare('SELECT id, t, level, source, message FROM log_events ORDER BY id DESC LIMIT ?').all(size);
     return rows.map((row) => ({ id: row.id, t: row.t, level: row.level, source: row.source, message: row.message }));
@@ -95,4 +100,4 @@ function prune() {
     db.prepare('DELETE FROM log_events WHERE id <= (SELECT id FROM log_events ORDER BY id DESC LIMIT 1 OFFSET ?)').run(MAX_ROWS);
 }
 
-module.exports = { install, getEvents, getCounts, prune };
+module.exports = { install, info, getEvents, getCounts, prune };

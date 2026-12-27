@@ -12,6 +12,7 @@ const merge = require('./merge');
 const perfStats = require('./perfStats');
 const ratelimit = require('./ratelimit');
 const webstats = require('./webstats');
+const weather = require('./weather');
 
 const STALE_AFTER_MS = 120 * 1000;
 const TICK_MS = 2000;
@@ -110,6 +111,8 @@ function handle(pathname) {
         if (!config.PUBLIC_KYIV_ENABLED) return disabled();
         return kyivTracks.getPublicResponse();
     }
+
+    if (pathname === '/public/weather') return weather.getMapResponse();
 
     if (pathname === '/public/occupied') {
         if (!config.PUBLIC_OCCUPIED_ENABLED) return disabled();

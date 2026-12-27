@@ -93,6 +93,22 @@ check('a changed answer format is critical for the official sources and a warnin
     assert.strictEqual(evaluate(status, flags)[0].level, 'crit');
 });
 
+check('the weather, outage and official message sources are reported only after a long silence', () => {
+    const status = healthyStatus();
+    const fine = { okAgeMs: 1000, failingMs: null, error: null };
+    const failing = (minutes) => ({ okAgeMs: null, failingMs: minutes * 60000, error: 'status 500' });
+    status.weather = { warnings: failing(30), conditions: fine };
+    status.outages = { sources: [{ name: 'A', ...failing(170) }, { name: 'B', ...fine }] };
+    status.authorities = { messages: 0, sources: [{ name: 'c', ...fine }] };
+    assert.deepStrictEqual(evaluate(status, flags), []);
+    status.weather = { warnings: failing(61), conditions: failing(61) };
+    status.outages.sources[0] = { name: 'A', ...failing(181) };
+    const issues = evaluate(status, flags);
+    assert.deepStrictEqual(codes(issues), ['outages', 'weather-conditions', 'weather-warnings']);
+    assert.ok(issues.every((issue) => issue.level === 'warn'));
+    assert.deepStrictEqual(issues.find((issue) => issue.code === 'outages').data, { names: ['A'] });
+});
+
 check('a merged stream that stopped recalculating is critical even with fresh sources', () => {
     const status = healthyStatus();
     status.merged = { ready: true, computedAgeMs: 900, sources: { ia: { state: 'ok' }, ua: { state: 'ok' }, np: { state: 'ok' } } };

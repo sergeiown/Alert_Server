@@ -78,6 +78,7 @@ body {
 .raion-label,
 .city-label,
 .city-dot,
+.weather-chip,
 .river-line,
 .river-area {
     transition: opacity 0.45s ease;
@@ -117,6 +118,7 @@ body {
 .map-transitioning .region-label,
 .map-transitioning .raion-label,
 .map-transitioning .city-label,
+.map-transitioning .weather-chip,
 .map-transitioning .city-dot,
 .map-transitioning .river-line,
 .map-transitioning .river-area,
@@ -142,6 +144,7 @@ body {
 .map-transitioning-instant .region-label,
 .map-transitioning-instant .raion-label,
 .map-transitioning-instant .city-label,
+.map-transitioning-instant .weather-chip,
 .map-transitioning-instant .city-dot,
 .map-transitioning-instant .river-line,
 .map-transitioning-instant .river-area,
@@ -154,6 +157,11 @@ body {
 .leaflet-tooltip {
     white-space: normal !important;
     overflow-wrap: break-word;
+}
+
+.leaflet-tooltip-left::before,
+.leaflet-tooltip-right::before {
+    margin-top: calc(-6px + var(--tip-arrow-shift, 0px));
 }
 
 .threat-icon {
@@ -461,6 +469,80 @@ body {
     font-size: 8px;
 }
 
+.weather-chip {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: #23282c;
+    text-shadow:
+        0 0 3px #eef0f0,
+        0 0 3px #eef0f0,
+        0 0 5px #eef0f0;
+}
+
+.weather-chip svg {
+    flex: none;
+    filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.45));
+}
+
+#map .wx-cloud {
+    fill: #64788f;
+}
+
+#map .wx-line {
+    stroke: #64788f;
+}
+
+#map .wx-moon {
+    fill: #4f6a8c;
+}
+
+#map .wx-sun,
+#map .wx-bolt {
+    fill: #d98a00;
+}
+
+#map .wx-ray {
+    stroke: #d98a00;
+}
+
+#map .wx-drop {
+    stroke: #1f6fbf;
+}
+
+#map .wx-flake {
+    fill: #2f7cc0;
+}
+
+.leaflet-bottom.leaflet-left {
+    display: flex;
+    align-items: flex-end;
+}
+
+.leaflet-left .weather-corner {
+    order: 1;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px 5px 7px;
+    border-radius: 8px;
+    background: var(--map-chrome-bg);
+    color: var(--map-chrome-text);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    font-size: 15px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+}
+
 .kyiv-raion-labels {
     pointer-events: none;
 }
@@ -637,7 +719,7 @@ body {
 }
 
 .leaflet-control-layers label:has(input:disabled) {
-    opacity: 0.5;
+    display: none;
 }
 
 .legend-title {
@@ -731,6 +813,14 @@ body {
         border-top-color: var(--map-chrome-bg) !important;
     }
 
+    .leaflet-tooltip-left::before {
+        border-left-color: var(--map-chrome-bg) !important;
+    }
+
+    .leaflet-tooltip-right::before {
+        border-right-color: var(--map-chrome-bg) !important;
+    }
+
     .leaflet-control-attribution {
         box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
     }
@@ -780,6 +870,43 @@ body {
     .city-dot {
         background: #e2836f;
         box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+    }
+
+    #map .wx-cloud {
+        fill: #a9b8c9;
+    }
+
+    #map .wx-line {
+        stroke: #a9b8c9;
+    }
+
+    #map .wx-moon {
+        fill: #c3d2e6;
+    }
+
+    #map .wx-sun,
+    #map .wx-bolt {
+        fill: #f2b233;
+    }
+
+    #map .wx-ray {
+        stroke: #f2b233;
+    }
+
+    #map .wx-drop {
+        stroke: #5aa2ec;
+    }
+
+    #map .wx-flake {
+        fill: #8fc4f5;
+    }
+
+    .weather-chip {
+        color: #e6e9eb;
+        text-shadow:
+            0 0 3px #0c0f12,
+            0 0 3px #0c0f12,
+            0 0 5px #0c0f12;
     }
 
     .city-label {

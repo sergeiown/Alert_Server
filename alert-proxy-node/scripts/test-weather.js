@@ -109,6 +109,10 @@ async function checkConditions() {
     }
     assert.ok(asked.slice(busy).reduce((sum, count) => sum + count, 0) <= 7 * DAILY_LIMIT);
 
+    const { MAP_UIDS } = require('../src/weather');
+    assert.ok(MAP_UIDS.every((uid) => points[uid]) && new Set(MAP_UIDS.map((uid) => points[uid].join())).size === MAP_UIDS.length);
+    assert.strictEqual((await conditions.get(MAP_UIDS)).items.length, MAP_UIDS.length);
+
     let answer = null;
     const slow = createConditions({ waitMs: 20, fetchJson: () => new Promise((resolve) => { answer = resolve; }) });
     assert.deepStrictEqual(await slow.get(['31']), { items: [], waiting: true });

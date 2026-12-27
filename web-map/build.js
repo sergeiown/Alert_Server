@@ -81,6 +81,10 @@ copyFile(path.join(RESOURCES, 'icons', 'app-icon-256.png'), path.join(OUT, 'icon
 copyDirectory(path.join(__dirname, 'icons'), path.join(OUT, 'icons'));
 copyDirectory(path.join(ROOT, 'electron-app', 'src', 'renderer', 'shared', 'fonts'), path.join(OUT, 'fonts'));
 
+['weatherIcon.js', 'weatherIcon.css'].forEach((name) => copyFile(path.join(ROOT, 'electron-app', 'src', 'renderer', 'shared', name), path.join(OUT, 'shared', name)));
+const weatherLayerFile = path.join(OUT, 'weatherLayer.js');
+fs.writeFileSync(weatherLayerFile, fs.readFileSync(weatherLayerFile, 'utf-8').replace("'../shared/", "'./shared/"));
+
 ['index.html', 'shim.js', 'web.js', 'web.css', 'manifest.webmanifest', 'basemap-light.svg', 'basemap-dark.svg'].forEach((name) =>
     copyFile(path.join(__dirname, name), path.join(OUT, name))
 );

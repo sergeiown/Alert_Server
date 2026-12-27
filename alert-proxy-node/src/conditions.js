@@ -4,6 +4,7 @@
 const POINTS = require('../resources/weatherPoints.json');
 const { communityOfCity } = require('./locations');
 const { parseConditions, conditionsUrl } = require('./weatherParse');
+const { createSourceState } = require('./sourceState');
 
 const FRESH_MS = 45 * 60 * 1000;
 const KEEP_MS = 3 * 60 * 60 * 1000;
@@ -24,7 +25,8 @@ function pointUid(uid) {
     return community && POINTS[community] ? community : null;
 }
 
-function createConditions({ fetchJson, now = Date.now, warn = console.warn, waitMs = WAIT_MS }) {
+function createConditions({ fetchJson, now = Date.now, warn = console.warn, info, waitMs = WAIT_MS }) {
+    const source = createSourceState('[weather] Open-Meteo', { now, warn, info });
     const cache = new Map();
     const pending = new Map();
     let used = { day: 0, count: 0 };
@@ -45,9 +47,10 @@ function createConditions({ fetchJson, now = Date.now, warn = console.warn, wait
         try {
             const items = parseConditions(await fetchJson(conditionsUrl(uids.map((uid) => POINTS[uid]))), uids);
             items.forEach((item) => cache.set(item.uid, { item, at: now() }));
+            source.ok();
         } catch (err) {
             pausedUntil = now() + RETRY_MS;
-            warn(`[weather] conditions: ${err.message}`);
+            source.fail(err.message);
         }
     }
 
@@ -88,7 +91,12 @@ function createConditions({ fetchJson, now = Date.now, warn = console.warn, wait
         });
     }
 
-    return { get, prune };
+    function getStatusInfo() {
+        allowance();
+        return { ...source.describe(), places: cache.size, usedToday: used.count, dailyLimit: DAILY_LIMIT };
+    }
+
+    return { get, prune, getStatusInfo };
 }
 
 module.exports = { createConditions, pointUid, DAILY_LIMIT };

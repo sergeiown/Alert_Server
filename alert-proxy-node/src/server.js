@@ -172,7 +172,7 @@ async function handleRequest(req, res) {
             return;
         }
 
-        const result = publicApi.handle(url.pathname);
+        const result = await publicApi.handle(url.pathname);
         if (!result) {
             res.writeHead(404, publicHeaders);
             res.end('Not found');
@@ -366,6 +366,11 @@ async function handleRequest(req, res) {
     if (url.pathname === '/weather') {
         const uids = (url.searchParams.get('uids') || '').split(',').filter((uid) => /^\d{1,6}$/.test(uid));
         send(res, await weather.getResponse(uids));
+        return;
+    }
+
+    if (url.pathname === '/map/weather') {
+        send(res, await weather.getMapResponse());
         return;
     }
 

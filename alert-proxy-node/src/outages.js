@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE for details.
 
 const parse = require('./outageParse');
+const { createSourceState } = require('./sourceState');
 
 const POLL_MS = 10 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 25 * 1000;
@@ -80,17 +81,17 @@ const LIMITED = {
     28: { operator: 'ДТЕК Донецькі електромережі', url: 'https://www.dtek-dem.com.ua/ua/shutdowns' },
 };
 
-function createOutages({ regions = REGIONS, now = Date.now, warn = console.warn } = {}) {
-    const states = new Map(Object.keys(regions).map((uid) => [uid, { days: [], emergency: null, okAt: null, error: null }]));
+function createOutages({ regions = REGIONS, now = Date.now, warn = console.warn, info } = {}) {
+    const states = new Map(Object.keys(regions).map((uid) => [uid, { days: [], emergency: null, source: createSourceState(`[outages] ${regions[uid].operator || uid}`, { now, warn, info }) }]));
 
     async function refresh(uid) {
         const state = states.get(uid);
         try {
             const { days, emergency } = await regions[uid].load(now());
-            Object.assign(state, { days, emergency, okAt: now(), error: null });
+            Object.assign(state, { days, emergency });
+            state.source.ok();
         } catch (err) {
-            if (state.error !== err.message) warn(`[outages] ${uid}: ${err.message}`);
-            state.error = err.message;
+            state.source.fail(err.message);
         }
     }
 
@@ -114,13 +115,15 @@ function createOutages({ regions = REGIONS, now = Date.now, warn = console.warn 
             address: Boolean(region.address),
             note: region.note || null,
             queues: [...names].sort((a, b) => Number(a) - Number(b)),
-            checkedAt: state.okAt,
+            checkedAt: state.source.okAt,
             emergency: state.emergency,
             days: parse.nearDays(state.days, now()),
         };
     }
 
-    return { refreshAll, describe, states };
+    const getStatusInfo = () => ({ sources: [...states].map(([uid, { source }]) => ({ name: regions[uid].operator || uid, ...source.describe() })) });
+
+    return { refreshAll, describe, states, getStatusInfo };
 }
 
 const outages = createOutages();
@@ -141,4 +144,4 @@ function getResponse() {
     };
 }
 
-module.exports = { start, getResponse, createOutages, refreshAll: outages.refreshAll, states: outages.states, REGIONS, LIMITED };
+module.exports = { start, getResponse, createOutages, refreshAll: outages.refreshAll, states: outages.states, getStatusInfo: outages.getStatusInfo, REGIONS, LIMITED };

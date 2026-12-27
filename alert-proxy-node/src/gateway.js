@@ -1224,6 +1224,9 @@ function buildStatus() {
             backup: backup.getStatusInfo(),
             log: logbook.getCounts(),
             sources: sourceWatch.getSummary(),
+            weather: require('./weather').getStatusInfo(),
+            outages: require('./outages').getStatusInfo(),
+            authorities: require('./authorities').getStatusInfo(),
     };
 
     status.health = health.evaluate(status, {

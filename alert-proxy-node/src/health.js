@@ -24,6 +24,8 @@ const BACKUP_STALE_MS = 36 * 60 * 60 * 1000;
 const OCCUPIED_STALE_MS = 14 * 60 * 60 * 1000;
 const OCCUPIED_DATA_WARN_DAYS = 3;
 const OCCUPIED_DATA_CRIT_DAYS = 7;
+const INFO_SOURCE_FAILING_MS = 3 * 60 * 60 * 1000;
+const WEATHER_FAILING_MS = 60 * 60 * 1000;
 const KYIV_RESERVE_CRIT_SEC = 15 * 60;
 const RESOURCE_CODES = { load: 'resource-load', cpuPressure: 'resource-cpu-pressure', memory: 'resource-memory', swap: 'resource-swap', oom: 'resource-oom' };
 
@@ -113,6 +115,14 @@ function evaluate(status, flags) {
         const list = broken.map((source) => `${source.name}${source.path ? ` (${source.path})` : ''}`).join(', ');
         add(broken.some((source) => source.official) ? 'crit' : 'warn', 'source-contract', `the answer format changed, expected fields are missing: ${list}`, { sources: broken });
     }
+
+    const failingFor = (source, limit) => Boolean(source) && source.failingMs !== null && source.failingMs >= limit;
+    if (status.weather && failingFor(status.weather.warnings, WEATHER_FAILING_MS)) add('warn', 'weather-warnings', `MeteoAlarm warnings are failing: ${status.weather.warnings.error}`);
+    if (status.weather && failingFor(status.weather.conditions, WEATHER_FAILING_MS)) add('warn', 'weather-conditions', `Open-Meteo weather is failing: ${status.weather.conditions.error}`);
+    ['outages', 'authorities'].forEach((code) => {
+        const failing = status[code] ? status[code].sources.filter((source) => failingFor(source, INFO_SOURCE_FAILING_MS)).map((source) => source.name) : [];
+        if (failing.length) add('warn', code, `no fresh ${code} data for over 3 hours: ${failing.join(', ')}`, { names: failing });
+    });
 
     const kyiv = status.kyiv;
     if (kyiv && kyiv.configured === false) {

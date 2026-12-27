@@ -5,6 +5,7 @@ import { startNeptunLayer } from './neptun.js';
 import { startKyivThreatsLayer } from './kyivThreats.js';
 import { addRiversLayer } from './rivers.js';
 import { addLabelsLayer } from './labelsLayer.js';
+import { addWeatherLayer } from './weatherLayer.js';
 import { addRegionStatusLayer } from './regionStatus.js';
 import { addOccupiedTerritoryLayer } from './occupiedTerritory.js';
 import { ready as alertedRegionsReady, refresh as refreshAlertedRegions, subscribe as subscribeAlertedRegions } from './alertedRegionsStore.js';
@@ -22,6 +23,7 @@ import { UKRAINE_OUTLINE } from './ukraineOutline.js';
 import { metersPerPixel } from './outlineOffset.js';
 import { OUTLINE_OFFSETS } from './outlineOffsets.js';
 import { watchThreatsFreshness } from './threatsFreshness.js';
+import { keepTooltipsInside } from './tooltipFit.js';
 
 const UKRAINE_BOUNDS = [
     [44.387017, 22.138577],
@@ -137,6 +139,7 @@ async function main() {
 
     document.title = strings.appName;
 
+    keepTooltipsInside();
     const map = L.map('map', {
         center: [48.4, 31.2],
         zoom: 6,
@@ -589,6 +592,7 @@ async function main() {
 
         regionStatusLayer.setKyivMode(active);
         labelsLayer.setKyivMode(active);
+        weatherLayer.setKyivMode(active);
         threatsLayer.setKyivMode(active);
         kyivThreatsLayer.setKyivMode(active);
         syncKyivAlerts();
@@ -683,6 +687,7 @@ async function main() {
         ukraineAlarmAttribution: 'https://www.ukrainealarm.com',
         neptunAttribution: 'https://neptun.in.ua',
         deepStateAttribution: 'https://deepstatemap.live/',
+        weatherAttribution: 'https://open-meteo.com/',
     };
 
     map.attributionControl.getContainer().addEventListener('click', (event) => {
@@ -770,6 +775,7 @@ async function main() {
         riverLayer.options.minZoom = active ? Infinity : undefined;
         occupiedTerritoryLayer.options.minZoom = active ? Infinity : undefined;
         labelsLayer.options.minZoom = active ? Infinity : undefined;
+        kyivFeedLayer.options.minZoom = active ? undefined : Infinity;
         layersControl._checkDisabledLayers();
 
         swapScene(active);
@@ -973,6 +979,7 @@ async function main() {
     });
     const riverLayer = SATELLITE_BASEMAP ? L.layerGroup() : addRiversLayer(map);
     const labelsLayer = addLabelsLayer(map, strings, settings.language);
+    const weatherLayer = addWeatherLayer(map, strings, labelledLink(strings.liveMapWeatherAttribution, 'weatherAttribution', 'Open-Meteo'));
 
     const layersControl = L.control
         .layers(
@@ -983,6 +990,7 @@ async function main() {
             [strings.liveMapLayerThreats]: threatsLayer,
             ...(SATELLITE_BASEMAP ? {} : { [strings.liveMapLayerRiver]: riverLayer }),
             [strings.liveMapLayerLabels]: labelsLayer,
+            [strings.liveMapLayerWeather]: weatherLayer,
             [strings.liveMapLegendTitle]: threatsLayer.legendLayer,
             [strings.liveMapHintTitle]: threatsLayer.hintLayer,
             [strings.liveMapLayerKyivFeed]: kyivFeedLayer,
@@ -1020,6 +1028,8 @@ async function main() {
     kyivFeedShown = kyivFeedStored;
     if (kyivFeedStored) kyivFeedLayer.addTo(map);
     kyivThreatsLayer.setFeedVisible(kyivFeedStored);
+    kyivFeedLayer.options.minZoom = Infinity;
+    layersControl._checkDisabledLayers();
 
     if (window.alertServerLiveMap.onMapReady) {
         window.alertServerLiveMap.onMapReady({
@@ -1030,6 +1040,7 @@ async function main() {
                 threats: threatsLayer,
                 rivers: riverLayer,
                 labels: labelsLayer,
+                weather: weatherLayer,
                 legend: threatsLayer.legendLayer,
                 hints: threatsLayer.hintLayer,
             },
