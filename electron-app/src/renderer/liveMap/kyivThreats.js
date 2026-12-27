@@ -73,12 +73,12 @@ const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&
 
 const ICON_COLORS = {
     light: {
-        shahed: ['#ff8a00', '#cf5400'], jet: ['#ee1a85', '#a5005a'], cruise: ['#ee2630', '#9c0010'], ballistic: ['#8a3fe0', '#4a0f96'],
+        shahed: ['#ff8a00', '#cf5400'], jet: ['#ff4a12', '#b02800'], cruise: ['#ee2630', '#9c0010'], ballistic: ['#8a3fe0', '#4a0f96'],
         air: ['#2b9bff', '#0058b8'], recon: ['#2cc247', '#0b7a22'], fpv: ['#00bfa6', '#00705f'], kab: ['#f7b500', '#b57400'],
         tu: ['#6670f0', '#2a2f9e'], unk: ['#eef1f4', '#7f8a96'], hyper: ['#c4122f', '#6a0016'], decoy: ['#ffd27a', '#e8a02c'], loiter: ['#a6d93a', '#5c8a00'],
     },
     dark: {
-        shahed: ['#ffc24d', '#ff8a00'], jet: ['#ff86c8', '#ff2f9e'], cruise: ['#ff7676', '#ff2e48'], ballistic: ['#d0a8ff', '#a65cff'],
+        shahed: ['#ffc24d', '#ff8a00'], jet: ['#ff8f66', '#ff5a1f'], cruise: ['#ff7676', '#ff2e48'], ballistic: ['#d0a8ff', '#a65cff'],
         air: ['#7fd0ff', '#2f9bff'], recon: ['#7df08f', '#2fd152'], fpv: ['#5ff2dc', '#08c4aa'], kab: ['#ffe14d', '#ffb800'],
         tu: ['#a9b4ff', '#6b78ff'], unk: ['#ffffff', '#c8d0d8'], hyper: ['#ff5c7a', '#e0143a'], decoy: ['#ffe9ad', '#ffc24d'], loiter: ['#d4ff6a', '#8fd400'],
     },
