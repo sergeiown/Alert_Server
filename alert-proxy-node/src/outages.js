@@ -49,6 +49,7 @@ async function khmelnytskyi(now) {
     return parse.parseKhmelnytskyi(await Promise.all(near.map(async (link) => ({ title: link.title, html: await getText(`https://hoe.com.ua${link.href}`) }))), now);
 }
 
+const DTEK_CHANNEL = { name: 'ДТЕК, екстрені відключення', load: async () => parse.parseDtekChannel(await getText('https://t.me/s/dtek_ua')) };
 const groups = (count) => Array.from({ length: count }, (item, index) => `${index + 1}.1`);
 
 const REGIONS = {
@@ -81,8 +82,19 @@ const LIMITED = {
     28: { operator: 'ДТЕК Донецькі електромережі', url: 'https://www.dtek-dem.com.ua/ua/shutdowns' },
 };
 
-function createOutages({ regions = REGIONS, now = Date.now, warn = console.warn, info } = {}) {
+function createOutages({ regions = REGIONS, channel = null, now = Date.now, warn = console.warn, info } = {}) {
     const states = new Map(Object.keys(regions).map((uid) => [uid, { days: [], emergency: null, source: createSourceState(`[outages] ${regions[uid].operator || uid}`, { now, warn, info }) }]));
+
+    const notices = channel && { events: [], source: createSourceState(`[outages] ${channel.name}`, { now, warn, info }) };
+
+    async function refreshNotices() {
+        try {
+            notices.events = await channel.load();
+            notices.source.ok();
+        } catch (err) {
+            notices.source.fail(err.message);
+        }
+    }
 
     async function refresh(uid) {
         const state = states.get(uid);
@@ -96,7 +108,7 @@ function createOutages({ regions = REGIONS, now = Date.now, warn = console.warn,
     }
 
     async function refreshAll() {
-        await Promise.all([...states.keys()].map(refresh));
+        await Promise.all([...[...states.keys()].map(refresh), ...(notices ? [refreshNotices()] : [])]);
     }
 
     function describe(uid) {
@@ -116,17 +128,19 @@ function createOutages({ regions = REGIONS, now = Date.now, warn = console.warn,
             note: region.note || null,
             queues: [...names].sort((a, b) => Number(a) - Number(b)),
             checkedAt: state.source.okAt,
-            emergency: state.emergency,
+            emergency: state.emergency || (notices && parse.dtekEmergencyAt(notices.events, uid, now())) || null,
             days: parse.nearDays(state.days, now()),
         };
     }
 
-    const getStatusInfo = () => ({ sources: [...states].map(([uid, { source }]) => ({ name: regions[uid].operator || uid, ...source.describe() })) });
+    const getStatusInfo = () => ({
+        sources: [...[...states].map(([uid, { source }]) => ({ name: regions[uid].operator || uid, ...source.describe() })), ...(notices ? [{ name: channel.name, ...notices.source.describe() }] : [])],
+    });
 
     return { refreshAll, describe, states, getStatusInfo };
 }
 
-const outages = createOutages();
+const outages = createOutages({ channel: DTEK_CHANNEL });
 
 function start() {
     const run = async () => {

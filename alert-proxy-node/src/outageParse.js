@@ -1,6 +1,8 @@
 // Copyright (c) 2024-2027 Serhii I. Myshko
 // Licensed under the MIT License. See LICENSE for details.
 
+const { parseChannel } = require('./authorityParse');
+
 const TWELVE = ['1.1', '1.2', '2.1', '2.2', '3.1', '3.2', '4.1', '4.2', '5.1', '5.2', '6.1', '6.2'];
 const MONTHS = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -272,6 +274,41 @@ const parseKropyvnytskyi = (html, now) =>
         now
     );
 
+const EMERGENCY_FULL_MS = DAY_MS;
+const EMERGENCY_KEEP_MS = 1.5 * DAY_MS;
+const NOT_LETTER = '(?![а-яіїєґ])';
+const DTEK_AREAS = {
+    31: { name: new RegExp(`Київ${NOT_LETTER}|Києв[іау]|столиц`, 'i'), part: /(?:Голосіївськ|Дарницьк|Деснянськ|Дніпровськ|Оболонськ|Печерськ|Подільськ|Святошинськ|Солом.?янськ|Шевченківськ)\S*(?:[^.!?\n]*)район|частин\S* (?:Києва|столиці|міста)/i },
+    14: { name: /Київщин|Київськ\S+ област/i, part: /район|частин/i },
+    9: { name: new RegExp(`Дніпро${NOT_LETTER}|Дніпрі|Дніпропетровщ`, 'i'), part: /район|частин|міст[оіа]|Дніпрі|Дніпро(?![а-яіїєґ])/i },
+    18: { name: /Одес|Одещин/i, part: /район|частин|Одес[аіи]/i },
+};
+
+function readDtekPost({ text, at }) {
+    const sentences = text.split(/[\n.!?‼]+/).map((line) => line.trim()).filter(Boolean);
+    const headline = sentences.find((line) => /[а-яіїєґ]{3}/i.test(line)) || '';
+    const active = sentences.filter((line) => /екстрен\S*\s+(?:відключен|вимкнен)/i.test(line) && /діють|діяти|запровадж|застосован|введен|трива/i.test(line) && !/скасов|якщо|під час екстрен|там, де/i.test(line));
+    const over = /скасован|поверта\S+ до графік/i.test(headline) || sentences.some((line) => /(?:діють|працюють) графік\S+ відключ/i.test(line));
+    if (!active.length && !over) return [];
+    const scope = active.length ? [headline, ...active].join('. ') : headline;
+    const everywhere = /по вс(?:ій|ьому)/i.test(scope);
+    return Object.entries(DTEK_AREAS)
+        .filter(([, { name }]) => name.test(scope))
+        .map(([uid, { part }]) => ({ uid, at, active: active.length > 0, partial: over || (!everywhere && part.test(scope)), text: scope.slice(0, 400) }));
+}
+
+function parseDtekChannel(html) {
+    const { title, posts } = parseChannel(html);
+    if (!/ДТЕК/i.test(title) || !posts.length) throw new Error('unexpected DTEK channel page');
+    return posts.flatMap(readDtekPost).sort((a, b) => a.at - b.at);
+}
+
+function dtekEmergencyAt(events, uid, now) {
+    const last = events.filter((event) => event.uid === String(uid) && event.at <= now).pop();
+    if (!last || !last.active || now - last.at > EMERGENCY_KEEP_MS) return null;
+    return { text: last.text, at: last.at, partial: last.partial || now - last.at > EMERGENCY_FULL_MS };
+}
+
 function nearDays(days, now) {
     const wanted = [dateKey(now), dateKey(now + DAY_MS)];
     return days.filter((day) => wanted.includes(day.date));
@@ -281,6 +318,9 @@ module.exports = {
     TWELVE,
     parseHours,
     parseDtek,
+    readDtekPost,
+    parseDtekChannel,
+    dtekEmergencyAt,
     parseLviv,
     parseLvivItem,
     parseMykolaiv,

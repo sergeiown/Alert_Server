@@ -28,6 +28,25 @@ assert.strictEqual(parse.parseDtek(dtekFile('Аварійні відключен
 assert.strictEqual(parse.parseDtek(dtekFile('Триватимуть технічні роботи', group)).emergency, null);
 assert.throws(() => parse.parseDtek({ fact: {} }));
 
+const HOUR = 60 * 60 * 1000;
+const dtekPost = (text, hoursAgo) => parse.readDtekPost({ text, at: NOW - hoursAgo * HOUR });
+const areas = (text) => dtekPost(text, 1).map(({ uid, active, partial }) => `${uid} ${active ? (partial ? 'part' : 'full') : 'over'}`);
+const REMINDER = '\n\nНагадаємо, під час екстрених відключень графіки не діють.';
+assert.deepStrictEqual(areas(`‼️Київ, а також Броварський і Бориспільський райони Київщини: за командою Укренерго застосовані екстрені відключення${REMINDER}`), ['14 part', '31 full']);
+assert.deepStrictEqual(areas(`‼️Київська область: за командою Укренерго також запроваджені екстрені відключення${REMINDER}`), ['14 full']);
+assert.deepStrictEqual(areas('Київ: повертаємо світло після нової атаки\n\nЧастина Лівого берега досі без світла. По всьому Києву діють екстрені відключення.'), ['31 full']);
+assert.deepStrictEqual(areas('‼️Київ: в частині Подільського та Оболонського районів застосовані екстрені відключення'), ['31 part']);
+assert.deepStrictEqual(areas('💡Дніпропетровщина: енергетикам вдалося стабілізувати ситуацію\n\nДіють графіки відключень.\n‼️В Павлограді тривають екстрені відключення.'), ['9 part']);
+assert.deepStrictEqual(areas('💡Київ: повертаємось до графіків, екстрені відключення скасовано'), ['31 over']);
+assert.deepStrictEqual(areas('Київ: що робити, якщо довго немає світла\n\nПеревірте, чи є за вашою адресою екстрене або аварійне відключення.'), []);
+const kyivEmergency = dtekPost('Київ: діють екстрені відключення', 20);
+assert.strictEqual(parse.dtekEmergencyAt(kyivEmergency, 31, NOW).partial, false);
+assert.strictEqual(parse.dtekEmergencyAt(kyivEmergency, 31, NOW + 10 * HOUR).partial, true);
+assert.strictEqual(parse.dtekEmergencyAt(kyivEmergency, 31, NOW + 20 * HOUR), null);
+assert.strictEqual(parse.dtekEmergencyAt(kyivEmergency, 14, NOW), null);
+assert.strictEqual(parse.dtekEmergencyAt([...kyivEmergency, ...dtekPost('Київ: повертаємось до графіків відключень', 2)], 31, NOW), null);
+assert.throws(() => parse.parseDtekChannel('<html></html>'));
+
 const lviv = parse.parseLviv([
     { rawHtml: '<p><b>Графік погодинних відключень на 27.12.2026</b></p><p>Інформація станом на 14:07 27.12.2026</p><p>Група 1.1. Електроенергія є.</p><p>Група 1.2. Електроенергії немає з 17:00 до 20:00, з 22:00 до 24:00.</p>' },
     { rawHtml: '' },
@@ -109,5 +128,20 @@ Object.values(LIMITED).forEach((entry) => assert.match(entry.url, /^https:\/\//)
     assert.strictEqual(warnings.length, 1);
     clock += 24 * 60 * 60 * 1000;
     assert.deepStrictEqual(service.describe('31').days, []);
+
+    clock = NOW;
+    broken = false;
+    let silent = false;
+    const channel = { name: 'channel', load: async () => { if (silent) throw new Error('down'); return dtekPost('Київ: діють екстрені відключення', 1); } };
+    const warned = createOutages({ regions: { 31: region, 14: region }, channel, now: () => clock, warn: () => {} });
+    await warned.refreshAll();
+    assert.strictEqual(warned.describe('31').emergency.partial, false);
+    assert.strictEqual(warned.describe('14').emergency, null);
+    silent = true;
+    clock += HOUR;
+    await warned.refreshAll();
+    assert.strictEqual(warned.describe('31').emergency.partial, false);
+    assert.strictEqual(warned.describe('31').checkedAt, clock);
+    assert.strictEqual(warned.getStatusInfo().sources.length, 3);
     console.log('outages: ok');
 })();
