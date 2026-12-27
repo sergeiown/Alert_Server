@@ -5,6 +5,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('alertServerStatus', {
     getOverview: () => ipcRenderer.invoke('status:getOverview'),
+    getWeather: () => ipcRenderer.invoke('status:getWeather'),
     getState: () => ipcRenderer.invoke('status:getState'),
     openRegionOnMap: (uid) => ipcRenderer.invoke('status:openRegionOnMap', uid),
     openLiveMap: () => ipcRenderer.invoke('hub:navigate', 'liveMap'),

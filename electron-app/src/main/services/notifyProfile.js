@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Serhii I. Myshko
 // Licensed under the MIT License. See LICENSE for details.
 
-const ROWS = ['startRed', 'startYellow', 'escalateRed', 'digest', 'end', 'levelChange', 'forecast', 'launch'];
+const ROWS = ['startRed', 'startYellow', 'escalateRed', 'digest', 'end', 'levelChange', 'forecast', 'launch', 'weather', 'outage'];
 const SECONDS_OPTIONS = [7, 10, 15, 20, 25, 30, 60, 120, 300, 900];
 
 const DEFAULTS = {
@@ -13,6 +13,8 @@ const DEFAULTS = {
     levelChange: { emergency: false, seconds: 15 },
     forecast: { emergency: false, seconds: 15 },
     launch: { emergency: false, seconds: 60 },
+    weather: { emergency: false, seconds: 25 },
+    outage: { emergency: false, seconds: 25 },
 };
 
 function snapSeconds(value, fallback) {
@@ -49,6 +51,8 @@ const ROW_NAMES = {
     levelChange: 'level change',
     forecast: 'forecast',
     launch: 'launch alert',
+    weather: 'weather warning',
+    outage: 'power outage',
 };
 
 function describeChanges(before, after) {

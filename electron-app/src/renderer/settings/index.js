@@ -20,6 +20,10 @@ const activeAlertNotifyEnabledInput = document.getElementById('activeAlertNotify
 const forecastNotifyEnabledInput = document.getElementById('forecastNotifyEnabled');
 const forecastNotifyLookaheadMinutesInput = document.getElementById('forecastNotifyLookaheadMinutes');
 const launchNotifyEnabledInput = document.getElementById('launchNotifyEnabled');
+const weatherNotifyEnabledInput = document.getElementById('weatherNotifyEnabled');
+const weatherNotifyLevelInput = document.getElementById('weatherNotifyLevel');
+const outageNotifyEnabledInput = document.getElementById('outageNotifyEnabled');
+const outageNotifyMinutesInput = document.getElementById('outageNotifyMinutes');
 const alertLevelChangeNotifyEnabledInput = document.getElementById('alertLevelChangeNotifyEnabled');
 let notifyProfileUi = null;
 const alertSoundModeInput = document.getElementById('alertSoundMode');
@@ -52,6 +56,11 @@ function applyStrings(strings) {
     document.getElementById('forecastNotifyUnit').textContent = strings.forecastNotifyUnit;
     document.getElementById('launchNotifyLabel').textContent = strings.launchNotifyLabel;
     document.getElementById('launchNotifyHint').textContent = strings.launchNotifyHint;
+    ['weatherNotifyLabel', 'weatherNotifyHint', 'outageNotifyLabel', 'outageNotifyHint'].forEach((id) => {
+        document.getElementById(id).textContent = strings[id];
+    });
+    document.getElementById('outageNotifyUnit').textContent = strings.forecastNotifyUnit;
+    weatherNotifyLevelInput.replaceChildren(...[2, 3, 4].map((level) => new Option(strings[`weatherNotifyFrom${level}`], String(level))));
     document.getElementById('alertSoundLabel').textContent = strings.alertSoundLabel;
     document.getElementById('alertSoundModeNoneOption').textContent = strings.alertSoundModeNone;
     document.getElementById('alertSoundModeSirenOption').textContent = strings.alertSoundModeSiren;
@@ -94,6 +103,10 @@ function updateNotifyDisabledState() {
     forecastNotifyEnabledInput.disabled = !visualOn;
     forecastNotifyLookaheadMinutesInput.disabled = !visualOn || !forecastNotifyEnabledInput.checked;
     launchNotifyEnabledInput.disabled = !visualOn;
+    weatherNotifyEnabledInput.disabled = !visualOn;
+    weatherNotifyLevelInput.disabled = !visualOn || !weatherNotifyEnabledInput.checked;
+    outageNotifyEnabledInput.disabled = !visualOn;
+    outageNotifyMinutesInput.disabled = !visualOn || !outageNotifyEnabledInput.checked;
     if (notifyProfileUi) {
         const alertsOff = !activeAlertNotifyEnabledInput.checked;
         const levelsOff = alertsOff || !alertLevelChangeNotifyEnabledInput.checked;
@@ -106,6 +119,8 @@ function updateNotifyDisabledState() {
             levelChange: levelsOff,
             forecast: !forecastNotifyEnabledInput.checked,
             launch: !launchNotifyEnabledInput.checked,
+            weather: !weatherNotifyEnabledInput.checked,
+            outage: !outageNotifyEnabledInput.checked,
         });
     }
 }
@@ -134,6 +149,10 @@ async function initGeneralSettings(settings, strings) {
     forecastNotifyEnabledInput.checked = settings.forecastNotifyEnabled;
     forecastNotifyLookaheadMinutesInput.value = settings.forecastNotifyLookaheadMinutes;
     launchNotifyEnabledInput.checked = settings.launchNotifyEnabled;
+    weatherNotifyEnabledInput.checked = settings.weatherNotifyEnabled;
+    weatherNotifyLevelInput.value = String(settings.weatherNotifyLevel);
+    outageNotifyEnabledInput.checked = settings.outageNotifyEnabled;
+    outageNotifyMinutesInput.value = settings.outageNotifyMinutes;
     alertSoundModeInput.value = settings.alertSoundMode;
     alertSoundCountInput.value = settings.alertSoundCount;
     alertSoundVolumeInput.value = settings.alertSoundVolume;
@@ -174,6 +193,20 @@ async function initGeneralSettings(settings, strings) {
     launchNotifyEnabledInput.addEventListener('change', () => {
         window.alertServer.setSetting('launchNotifyEnabled', launchNotifyEnabledInput.checked);
         updateNotifyDisabledState();
+    });
+    weatherNotifyEnabledInput.addEventListener('change', () => {
+        window.alertServer.setSetting('weatherNotifyEnabled', weatherNotifyEnabledInput.checked);
+        updateNotifyDisabledState();
+    });
+    weatherNotifyLevelInput.addEventListener('change', () => window.alertServer.setSetting('weatherNotifyLevel', Number(weatherNotifyLevelInput.value)));
+    outageNotifyEnabledInput.addEventListener('change', () => {
+        window.alertServer.setSetting('outageNotifyEnabled', outageNotifyEnabledInput.checked);
+        updateNotifyDisabledState();
+    });
+    outageNotifyMinutesInput.addEventListener('change', () => {
+        const minutes = Math.max(5, Math.min(180, Math.round(Number(outageNotifyMinutesInput.value)) || 30));
+        outageNotifyMinutesInput.value = minutes;
+        window.alertServer.setSetting('outageNotifyMinutes', minutes);
     });
     forecastNotifyLookaheadMinutesInput.addEventListener('change', () => {
         const minutes = Math.max(1, Math.min(600, Number(forecastNotifyLookaheadMinutesInput.value) || 120));

@@ -160,6 +160,21 @@
                             <span class="opt-text"><span class="opt-title" id="launchNotifyLabel"></span><span class="opt-hint" id="launchNotifyHint"></span></span>
                             <input type="checkbox" id="launchNotifyEnabled" />
                         </label>
+                        <label class="check opt">
+                            <span class="opt-text"><span class="opt-title" id="weatherNotifyLabel"></span><span class="opt-hint" id="weatherNotifyHint"></span></span>
+                            <span class="opt-control">
+                                <input type="checkbox" id="weatherNotifyEnabled" />
+                                <select class="ui-select" id="weatherNotifyLevel"></select>
+                            </span>
+                        </label>
+                        <label class="check opt">
+                            <span class="opt-text"><span class="opt-title" id="outageNotifyLabel"></span><span class="opt-hint" id="outageNotifyHint"></span></span>
+                            <span class="opt-control">
+                                <input type="checkbox" id="outageNotifyEnabled" />
+                                <input type="number" class="ui-input num" id="outageNotifyMinutes" min="5" max="180" />
+                                <span id="outageNotifyUnit"></span>
+                            </span>
+                        </label>
                     </fieldset>
                     <fieldset class="settings-group ui-card no-legend collapsible" id="notifyProfileGroup">
                         <legend id="notifyProfileTitle"></legend>

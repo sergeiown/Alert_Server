@@ -476,53 +476,8 @@ function buildCountTable(entries, titleKey, columnKey, strings, emptyKey) {
     return card;
 }
 
-function buildTabs(strings, onSelect) {
-    const bar = document.createElement('div');
-    bar.id = 'tabsHost';
-
-    const definitions = [
-        ['allTime', strings.trendsTabAllTime],
-        ['today', strings.trendsTabToday],
-        ['threats', strings.trendsTabThreats],
-    ];
-    const buttons = definitions.map(([key, label], index) => {
-        const button = document.createElement('button');
-        button.className = index === 0 ? 'tab active' : 'tab';
-        button.textContent = label;
-        button.setAttribute('aria-pressed', String(index === 0));
-        button.addEventListener('click', () => {
-            buttons.forEach((other) => {
-                other.classList.toggle('active', other === button);
-                other.setAttribute('aria-pressed', String(other === button));
-            });
-            onSelect(key);
-        });
-        bar.appendChild(button);
-        return button;
-    });
-    return bar;
-}
-
-async function main() {
-    const strings = await window.alertServerTrends.getStrings();
-    const settings = await window.alertServerTrends.getSettings();
-    const isEnglish = settings.language === 'English';
-
-    document.title = strings.trendsWindowTitle;
-    document.getElementById('trendsHeader').textContent = strings.trendsHeader;
-
-    const content = document.getElementById('content');
-    const rangeElement = document.getElementById('trendsRange');
-
-    // Independent of each other - each source is fetched in its own try/catch so one failing to load
-    // never takes the others (or the tab bar) down. All three requests start right away in parallel,
-    // but only the tab on screen is awaited, so the first tab appears as soon as its own data is in.
-    const weaponPromise = window.alertServerTrends.getWeaponStats().catch(() => null);
-    const todayPromise = window.alertServerTrends.getTodayStats().catch(() => null);
-    const threatsPromise = window.alertServerTrends.getThreatTrends().catch(() => null);
-
-    let activeTab = 'allTime';
-    let rangeText = '';
+export function mountStats({ content, kind, strings, isEnglish }) {
+    let shown = true;
 
     function showMessage(text, id) {
         content.innerHTML = '';
@@ -534,16 +489,9 @@ async function main() {
 
     async function renderAllTime() {
         showMessage(strings.trendsLoading, 'loadingText');
-        const stats = await weaponPromise;
-        if (activeTab !== 'allTime') return;
+        const stats = await window.alertServerInfo.getWeaponStats().catch(() => null);
+        if (!shown) return;
 
-        if (stats) {
-            rangeText = strings.trendsRangeLabel.replace('{from}', stats.dateRange.from).replace('{to}', stats.dateRange.to);
-            if (stats.unpublished && stats.unpublished.rows > 0) {
-                rangeText += ` ${strings.trendsUnpublishedNote.replace('{count}', stats.unpublished.rows)}`;
-            }
-            rangeElement.textContent = rangeText;
-        }
         if (!stats) {
             showMessage(strings.trendsNoData, 'errorText');
             return;
@@ -553,12 +501,17 @@ async function main() {
         content.appendChild(buildMonthlyChart(stats, strings, isEnglish));
         content.appendChild(buildCategoryCard(stats, strings, isEnglish));
         content.appendChild(buildModelsCard(stats, strings, isEnglish));
+        const source = document.createElement('p');
+        source.className = 'info-source';
+        source.textContent = strings.trendsRangeLabel.replace('{from}', stats.dateRange.from).replace('{to}', stats.dateRange.to);
+        if (stats.unpublished && stats.unpublished.rows > 0) source.textContent += ` ${strings.trendsUnpublishedNote.replace('{count}', stats.unpublished.rows)}`;
+        content.appendChild(source);
     }
 
     async function renderToday() {
         showMessage(strings.trendsLoading, 'loadingText');
-        const todayStats = await todayPromise;
-        if (activeTab !== 'today') return;
+        const todayStats = await window.alertServerInfo.getTodayStats().catch(() => null);
+        if (!shown) return;
 
         if (!todayStats) {
             showMessage(strings.trendsNoData, 'errorText');
@@ -599,8 +552,8 @@ async function main() {
 
     async function renderThreats() {
         showMessage(strings.trendsLoading, 'loadingText');
-        const threatTrends = await threatsPromise;
-        if (activeTab !== 'threats') return;
+        const threatTrends = await window.alertServerInfo.getThreatTrends().catch(() => null);
+        if (!shown) return;
 
         if (!threatTrends) {
             showMessage(strings.trendsNoData, 'errorText');
@@ -610,19 +563,8 @@ async function main() {
         content.appendChild(buildThreatsTab(threatTrends, strings, isEnglish));
     }
 
-    document
-        .getElementById('tabsHost')
-        .replaceWith(
-            buildTabs(strings, (key) => {
-                activeTab = key;
-                rangeElement.textContent = key === 'allTime' ? rangeText : '';
-                if (key === 'today') renderToday();
-                else if (key === 'threats') renderThreats();
-                else renderAllTime();
-            })
-        );
-
-    renderAllTime();
+    ({ today: renderToday, threats: renderThreats, weapons: renderAllTime })[kind]();
+    return () => {
+        shown = false;
+    };
 }
-
-main();

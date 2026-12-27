@@ -1,0 +1,34 @@
+.wx-sun,
+.wx-bolt {
+    fill: #eda515;
+}
+
+.wx-ray {
+    stroke: #eda515;
+    stroke-width: 3;
+    stroke-linecap: round;
+}
+
+.wx-moon {
+    fill: #8fa6c4;
+}
+
+.wx-cloud {
+    fill: #9fb0c3;
+}
+
+.wx-line {
+    stroke: #9fb0c3;
+    stroke-width: 3;
+    stroke-linecap: round;
+}
+
+.wx-drop {
+    stroke: #4a8fd6;
+    stroke-width: 3;
+    stroke-linecap: round;
+}
+
+.wx-flake {
+    fill: #6fa8dc;
+}

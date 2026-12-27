@@ -25,11 +25,16 @@ const defaultSettings = {
     forecastNotifyEnabled: true,
     forecastNotifyLookaheadMinutes: 120,
     launchNotifyEnabled: false,
+    weatherNotifyEnabled: false,
+    weatherNotifyLevel: 3,
+    outageNotifyEnabled: false,
+    outageNotifyMinutes: 30,
     updateCheckIntervalHours: 1,
     updateIntervalMigrated: false,
     minimizeToTrayOnClose: true,
     showHubOnStartup: true,
     firstRunPending: false,
+    outagePicks: null,
 };
 
 let settings = null;

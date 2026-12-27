@@ -36,7 +36,7 @@ const TILE_CAPTION_KEYS = {
     status: 'menuStatus',
     liveMap: 'menuLiveMap',
     forecast: 'menuForecast',
-    trends: 'menuTrends',
+    info: 'menuInfo',
     settings: 'menuSettings',
     log: 'menuLog',
     about: 'menuAbout',

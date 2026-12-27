@@ -199,6 +199,22 @@ body {
     border: 1px solid var(--tile-border);
 }
 
+.tile-weather {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 5px;
+    margin-left: auto;
+    font-size: 15px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--card-text);
+}
+
+.row-name .tile-weather {
+    font-size: 14px;
+}
+
 .tile-body {
     text-wrap: pretty;
     white-space: pre-wrap;
@@ -239,6 +255,10 @@ body {
 }
 
 .row-name {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
     font-weight: 700;
     color: var(--tile-head);
 }

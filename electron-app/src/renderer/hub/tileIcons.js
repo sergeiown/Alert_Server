@@ -35,7 +35,7 @@ const TILES = {
         <circle cx="50" cy="50" r="42" fill="#d9962a"/>
         <circle cx="50" cy="50" r="20" ${WHITE} stroke-width="5"/>
         <path d="M50 38 V50 L58 56" ${WHITE} stroke-width="5"/>`,
-    trends: `
+    info: `
         <circle cx="50" cy="50" r="48" fill="#8f2f22"/>
         <circle cx="50" cy="50" r="42" fill="#b94a32"/>
         <polyline points="29,66 41,52 51,58 70,35" ${WHITE} stroke-width="6"/>

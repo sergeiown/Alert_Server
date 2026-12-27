@@ -21,7 +21,7 @@ const VIEWS = {
     status: { preload: 'statusPreload.js', page: 'status' },
     liveMap: { preload: 'liveMapPreload.js', page: 'liveMap' },
     forecast: { preload: 'forecastPreload.js', page: 'forecast' },
-    trends: { preload: 'trendsPreload.js', page: 'trends' },
+    info: { preload: 'infoPreload.js', page: 'info' },
     settings: { preload: 'settingsPreload.js', page: 'settings' },
     log: { preload: 'logPreload.js', page: 'log' },
     about: { preload: 'aboutPreload.js', page: 'about' },
@@ -197,7 +197,7 @@ function requestClose() {
     app.quit();
 }
 
-const VIEWS_WITH_SCRIPTED_COLORS = new Set(['liveMap', 'trends']);
+const VIEWS_WITH_SCRIPTED_COLORS = new Set(['liveMap', 'info']);
 let appliedDark = null;
 
 function applyThemeChange() {

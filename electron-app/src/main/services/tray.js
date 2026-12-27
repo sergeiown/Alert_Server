@@ -8,7 +8,7 @@ const systemTheme = require('./systemTheme');
 const { openSettingsWindow } = require('../windows/settingsWindow');
 const { openLiveMapWindow } = require('../windows/liveMapWindow');
 const { openForecastWindow } = require('../windows/forecastWindow');
-const { openTrendsWindow } = require('../windows/trendsWindow');
+const { openInfoWindow } = require('../windows/infoWindow');
 const { openLogWindow } = require('../windows/logWindow');
 const { openAboutWindow } = require('../windows/aboutWindow');
 const { showHub, toggleStatus } = require('../windows/hubWindow');
@@ -172,7 +172,7 @@ function buildMenu(language) {
         { label: t('menuStatus', language), icon: getMenuIcon('menu_status.png'), click: () => showHub('status') },
         { label: t('menuLiveMap', language), icon: getMenuIcon('menu_liveMap.png'), click: () => openLiveMapWindow() },
         { label: t('menuForecast', language), icon: getMenuIcon('menu_forecast.png'), click: () => openForecastWindow() },
-        { label: t('menuTrends', language), icon: getMenuIcon('menu_trends.png'), click: () => openTrendsWindow() },
+        { label: t('menuInfo', language), icon: getMenuIcon('menu_trends.png'), click: () => openInfoWindow() },
         { label: t('menuSettings', language), icon: getMenuIcon('menu_settings.png'), click: () => openSettingsWindow() },
         { label: t('menuLog', language), icon: getMenuIcon('menu_log.png'), click: () => openLogWindow() },
         { label: t('menuAbout', language), icon: getMenuIcon('menu_about.png'), click: () => openAboutWindow() },

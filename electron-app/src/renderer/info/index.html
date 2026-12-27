@@ -6,20 +6,22 @@
         http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none';"
     />
-    <title>Alert Server - Trends</title>
+    <title>Alert Server - Information</title>
     <link rel="stylesheet" href="../shared/fonts/fonts.css" />
     <link rel="stylesheet" href="../shared/ui.css" />
+    <link rel="stylesheet" href="../shared/weatherIcon.css" />
     <link rel="stylesheet" href="index.css" />
 </head>
 <body>
-    <header>
-        <h1 id="trendsHeader"></h1>
-        <div id="tabsHost"></div>
-        <p id="trendsRange"></p>
-    </header>
-    <main id="content" class="ui-page ui-scroll">
-        <p id="loadingText"></p>
-    </main>
+    <nav id="menu" class="ui-scroll"></nav>
+    <div id="page">
+        <header>
+            <h1 id="infoHeader"></h1>
+            <p id="notifyLine" hidden><span></span><button type="button" class="outage-link"></button></p>
+        </header>
+        <main id="content" class="ui-page ui-scroll">
+        </main>
+    </div>
     <script type="module" src="index.js"></script>
     <script type="module" src="../shared/connectionBannerInit.js"></script>
 </body>

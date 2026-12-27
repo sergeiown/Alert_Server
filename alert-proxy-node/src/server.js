@@ -19,6 +19,9 @@ const forecast = require('./forecast');
 const trends = require('./trends');
 const threatAnalytics = require('./threatAnalytics');
 const occupied = require('./occupied');
+const weather = require('./weather');
+const outages = require('./outages');
+const authorities = require('./authorities');
 const publicApi = require('./publicApi');
 const perfStats = require('./perfStats');
 const online = require('./online');
@@ -347,6 +350,22 @@ async function handleRequest(req, res) {
 
     if (url.pathname === '/map/occupied') {
         send(res, occupied.getResponse());
+        return;
+    }
+
+    if (url.pathname === '/authorities') {
+        send(res, authorities.getResponse());
+        return;
+    }
+
+    if (url.pathname === '/outages') {
+        send(res, outages.getResponse());
+        return;
+    }
+
+    if (url.pathname === '/weather') {
+        const uids = (url.searchParams.get('uids') || '').split(',').filter((uid) => /^\d{1,6}$/.test(uid));
+        send(res, await weather.getResponse(uids));
         return;
     }
 

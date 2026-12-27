@@ -2,9 +2,12 @@
 // Licensed under the MIT License. See LICENSE for details.
 
 import { tileSvg } from '../hub/tileIcons.js';
+import { degrees, skyOf, weatherSvg } from '../shared/weatherIcon.js';
 import { isUnknown, overviewText } from '../shared/overviewText.js';
 
 const REFRESH_MS = 5000;
+const WEATHER_REFRESH_MS = 10 * 60 * 1000;
+const WEATHER_SOON_MS = 8 * 1000;
 const VIEW_KEY = 'alertserver.statusView';
 
 const summary = document.getElementById('summary');
@@ -17,6 +20,7 @@ const listButton = document.getElementById('viewList');
 let strings = null;
 let overview = [];
 let dataState = { state: 'ok', lastDataAt: null };
+let weather = new Map();
 let viewMode = readViewMode();
 
 function readViewMode() {
@@ -68,6 +72,17 @@ function makeOpenable(element, region) {
     });
 }
 
+function buildWeather(region) {
+    const conditions = weather.get(String(region.uid));
+    if (!conditions || conditions.now.temperature === null) return [];
+    const badge = document.createElement('span');
+    badge.className = 'tile-weather';
+    badge.innerHTML = weatherSvg(conditions.now, 24);
+    badge.append(degrees(conditions.now.temperature));
+    badge.title = [strings[skyOf(conditions.now.code)[1]], strings.infoFeels.replace('{t}', degrees(conditions.now.feels))].join(', ');
+    return [badge];
+}
+
 function buildTile(region) {
     const tile = document.createElement('article');
     tile.className = `tile tone-${toneOf(region)}`;
@@ -80,7 +95,7 @@ function buildTile(region) {
     const chip = document.createElement('span');
     chip.className = 'tile-chip';
     chip.textContent = region.state === 'alert' ? strings.forecastChipActive : calmLabel();
-    head.append(name, chip);
+    head.append(name, ...buildWeather(region), chip);
 
     const body = document.createElement('div');
     body.className = 'tile-body';
@@ -115,6 +130,7 @@ function buildRow(region) {
                 ? overviewText(strings, dataState, dataState.language).hint
                 : strings.statusListCalm;
 
+    name.append(...buildWeather(region));
     row.append(bar, name, state, detail);
     makeOpenable(row, region);
     return row;
@@ -169,6 +185,13 @@ async function refresh() {
     render();
 }
 
+async function refreshWeather() {
+    const data = await window.alertServerStatus.getWeather().catch(() => null);
+    weather = new Map((data ? data.conditions : []).map((conditions) => [String(conditions.uid), conditions]));
+    if (overview.length) render();
+    setTimeout(refreshWeather, data && data.waiting ? WEATHER_SOON_MS : WEATHER_REFRESH_MS);
+}
+
 async function main() {
     strings = await window.alertServerStatus.getStrings();
     document.title = strings.menuStatus;
@@ -192,6 +215,7 @@ async function main() {
     window.alertServerStatus.onRefresh(refresh);
     await refresh();
     setInterval(refresh, REFRESH_MS);
+    refreshWeather();
 }
 
 main();

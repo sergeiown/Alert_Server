@@ -11,7 +11,7 @@ const { registerStatusIpc } = require('./ipc/statusIpc');
 const { registerHubIpc } = require('./ipc/hubIpc');
 const { registerLogIpc } = require('./ipc/logIpc');
 const { registerLiveMapIpc } = require('./ipc/liveMapIpc');
-const { registerTrendsIpc } = require('./ipc/trendsIpc');
+const { registerInfoIpc } = require('./ipc/infoIpc');
 const { registerFeedbackIpc } = require('./ipc/feedbackIpc');
 const { registerDialogIpc } = require('./ipc/dialogIpc');
 const { importLegacyConfig } = require('./migration/importLegacyConfig');
@@ -32,6 +32,8 @@ const { createTray, updateTrayState, setNoDataState } = require('./services/tray
 const availability = require('./services/dataAvailability');
 const connectionState = require('./services/connectionState');
 const { notifyDataAvailability } = require('./services/notifier');
+const { startWeatherNotifier } = require('./services/weatherNotifier');
+const { startOutageNotifier } = require('./services/outageNotifier');
 const { startForecastWatcher } = require('./services/forecastWatcher');
 const { startOccupiedTerritoryRefresh } = require('./services/occupiedTerritoryStore');
 const { startWeaponStatsRefresh } = require('./services/weaponStatsStore');
@@ -117,7 +119,7 @@ app.whenReady().then(() => {
     registerHubIpc();
     registerLogIpc();
     registerLiveMapIpc();
-    registerTrendsIpc();
+    registerInfoIpc();
     registerFeedbackIpc();
     registerDialogIpc();
 
@@ -131,6 +133,8 @@ app.whenReady().then(() => {
     startNeptunThreatsTracking();
     startKyivTracksTracking();
     startServerNotices();
+    startWeatherNotifier();
+    startOutageNotifier();
 
     let forecastWatcherStarted = false;
     const UNCHANGED_LOG_INTERVAL_MS = 10 * 60 * 1000;
