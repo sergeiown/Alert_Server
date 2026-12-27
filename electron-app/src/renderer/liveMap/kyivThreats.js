@@ -219,7 +219,7 @@ function ensureIconDefs() {
 
 const iconKeyOf = (t) => ICON_KEY_BY_CATEGORY[t.category && t.category.key] || ICON_KEY_BY_TYPE[t.type] || 'unk';
 const iconHtml = (key, size, style = '') => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" style="overflow: visible; ${style}"><use href="#kti-${themeName()}-${key}"/></svg>`;
-const ageOpacity = (factor) => Math.round((0.3 + 0.7 * Math.min(1, Math.max(0, factor) / 0.5)) * 100) / 100;
+const ageOpacity = (factor) => Math.round((0.55 + 0.45 * Math.min(1, Math.max(0, factor) / 0.5)) * 100) / 100;
 const lineColorOf = (t) => {
     const pair = ICON_COLORS[themeName()][iconKeyOf(t)] || ICON_COLORS.light.unk;
     return isDarkTheme() ? pair[0] : pair[1];
@@ -343,7 +343,7 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         return kept;
     };
 
-    const trackIcon = (t, heading, opacity, extraClass) => {
+    const trackIcon = (t, heading, extraClass) => {
         ensureIconDefs();
         const key = iconKeyOf(t);
         const size = Math.round(ICON_SIZES[key] * 1.1);
@@ -354,7 +354,7 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
             className: extraClass ? `kt-arrow ${extraClass}` : 'kt-arrow',
             iconSize: [size, size],
             iconAnchor: [size / 2, size / 2],
-            html: iconHtml(key, size, `${turn}${shadow}opacity: ${opacity}`) + (count > 1 ? `<span class="kt-cnt">${count}</span>` : ''),
+            html: iconHtml(key, size, `${turn}${shadow}`) + (count > 1 ? `<span class="kt-cnt">${count}</span>` : ''),
         });
     };
     const loiterIcon = (color) =>
@@ -366,7 +366,7 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         });
     const sigOf = (t, heading, extra) => [iconKeyOf(t), groupSizeOf(t), Number.isFinite(heading) ? Math.round(heading / 3) : 'x', themeName(), extra || ''].join('|');
 
-    const putMarker = (id, latlng, icon, sig, onClick, zIndexOffset) => {
+    const putMarker = (id, latlng, icon, sig, onClick, opacity) => {
         let rec = persistMarks.get(id);
         if (rec) {
             rec.marker.setLatLng(latlng);
@@ -377,10 +377,11 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
             rec.marker.off('click');
             rec.marker.on('click', onClick);
         } else {
-            const marker = L.marker(latlng, { icon, zIndexOffset }).on('click', onClick).addTo(layers.marks);
+            const marker = L.marker(latlng, { icon, zIndexOffset: 500 }).on('click', onClick).addTo(layers.marks);
             rec = { marker, sig };
             persistMarks.set(id, rec);
         }
+        rec.marker.setOpacity(opacity);
         usedMarks.add(id);
         return rec.marker;
     };
@@ -393,7 +394,7 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         const radiusKm = Math.min(15, Math.max(2.5, Number.isFinite(unc) ? unc : 3));
         L.circle(center, { radius: radiusKm * 1000, color, weight: 2, opacity: doubtful ? 0.6 : 0.9, dashArray: '6 5', fillColor: color, fillOpacity: 0.14, interactive: false }).addTo(layers.tracks);
         const heading = t.motion && t.motion.headingDeg;
-        const marker = putMarker(t.id, center, trackIcon(t, Number.isFinite(heading) ? heading : null, doubtful ? 0.7 : 0.95), sigOf(t, heading, 'zone'), sel, 500);
+        const marker = putMarker(t.id, center, trackIcon(t, Number.isFinite(heading) ? heading : null), sigOf(t, heading, 'zone'), sel, doubtful ? 0.7 : 0.95);
         markers.set(t.id, { marker, track: t, fixed: true });
     };
 
@@ -425,7 +426,7 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         }
         const point = outlinePointAt(LOOSE_BEARINGS[looseIndex % LOOSE_BEARINGS.length]);
         looseIndex += 1;
-        const marker = putMarker(t.id, point, trackIcon(t, null, 0.95, 'kt-slowblink'), sigOf(t, null, 'loose'), () => select(t.id), 500);
+        const marker = putMarker(t.id, point, trackIcon(t, null, 'kt-slowblink'), sigOf(t, null, 'loose'), () => select(t.id), 0.95);
         markers.set(t.id, { marker, track: t, fixed: true });
     };
 
@@ -437,7 +438,7 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         }
         const point = destinationPoint(KYIV_CENTER, side, EDGE_KM);
         const heading = t.motion.headingDeg;
-        const marker = putMarker(t.id, point, trackIcon(t, heading, 0.95, 'kt-slowblink'), sigOf(t, heading, 'edge'), () => select(t.id), 500);
+        const marker = putMarker(t.id, point, trackIcon(t, heading, 'kt-slowblink'), sigOf(t, heading, 'edge'), () => select(t.id), 0.95);
         markers.set(t.id, { marker, track: t, fixed: true });
     };
 
@@ -507,9 +508,9 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
             }
         }
         const heading = loitering ? null : motion.headingDeg;
-        const icon = trackIcon(t, heading, ageOpacity(est.factor), est.factor <= 0 ? 'kt-stale' : undefined);
+        const icon = trackIcon(t, heading, est.factor <= 0 ? 'kt-stale' : undefined);
         if (!insideView(nowPoint)) return;
-        const marker = putMarker(t.id, nowPoint, icon, sigOf(t, heading, est.factor <= 0 ? 's' : ''), sel, 500);
+        const marker = putMarker(t.id, nowPoint, icon, sigOf(t, heading, est.factor <= 0 ? 's' : ''), sel, ageOpacity(est.factor));
         markers.set(t.id, { marker, track: t });
     };
 

@@ -156,6 +156,11 @@ body {
     overflow-wrap: break-word;
 }
 
+.leaflet-tooltip-left::before,
+.leaflet-tooltip-right::before {
+    margin-top: calc(-6px + var(--tip-arrow-shift, 0px));
+}
+
 .threat-icon {
     position: relative;
     width: 100%;
@@ -729,6 +734,14 @@ body {
 
     .leaflet-tooltip-top:before {
         border-top-color: var(--map-chrome-bg) !important;
+    }
+
+    .leaflet-tooltip-left::before {
+        border-left-color: var(--map-chrome-bg) !important;
+    }
+
+    .leaflet-tooltip-right::before {
+        border-right-color: var(--map-chrome-bg) !important;
     }
 
     .leaflet-control-attribution {

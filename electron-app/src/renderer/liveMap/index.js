@@ -22,6 +22,7 @@ import { UKRAINE_OUTLINE } from './ukraineOutline.js';
 import { metersPerPixel } from './outlineOffset.js';
 import { OUTLINE_OFFSETS } from './outlineOffsets.js';
 import { watchThreatsFreshness } from './threatsFreshness.js';
+import { keepTooltipsInside } from './tooltipFit.js';
 
 const UKRAINE_BOUNDS = [
     [44.387017, 22.138577],
@@ -137,6 +138,7 @@ async function main() {
 
     document.title = strings.appName;
 
+    keepTooltipsInside();
     const map = L.map('map', {
         center: [48.4, 31.2],
         zoom: 6,
