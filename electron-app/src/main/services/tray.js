@@ -16,6 +16,8 @@ const settingsStore = require('./settingsStore');
 const { logEvent } = require('./logger');
 const { formatDuration } = require('./forecast');
 const { getUpcomingPredictions } = require('./forecastWatcher');
+const { getMonitoredRegions } = require('./regionOverview');
+const { weatherText, refreshWeather } = require('./trayWeather');
 const { getAlertSourcesStatus } = require('./alertState');
 const { t } = require('../../i18n/i18n');
 
@@ -32,6 +34,9 @@ let animationTimer = null;
 let alertLoopActive = false;
 let tooltipOverride = null;
 const MASS_ATTACK_THRESHOLD = 75;
+const TOOLTIP_MAX_LENGTH = 127;
+const SOON_MS = 60 * 1000;
+let alertsKnown = false;
 let massAttackActive = false;
 let alertLevelKey = null;
 let noDataActive = false;
@@ -141,6 +146,7 @@ function noDataIconFile() {
 
 function setNoDataState(active) {
     noDataActive = active;
+    if (active) alertsKnown = false;
     if (!trayInstance) return;
     stopAlertLoop();
     if (active) {
@@ -219,7 +225,23 @@ function clearTemporaryTooltip() {
     tooltipOverride = null;
 }
 
-function tooltipText() {
+function placeText({ uid, name }, language, withWeather) {
+    const weather = withWeather ? weatherText(uid, language) : '';
+    return weather ? `${name} (${weather})` : name;
+}
+
+function forecastLine(upcoming, language, withWeather) {
+    const left = upcoming.predictedAt - Date.now();
+    const text = left < SOON_MS ? t('trayForecastSoon', language) : t('trayForecastEta', language).replace('{eta}', formatDuration(left, language));
+    return `${placeText(upcoming, language, withWeather)} ${text}`;
+}
+
+function calmLine(language, withWeather) {
+    const [region] = alertsKnown && !getAlertSourcesStatus().degraded ? getMonitoredRegions(language) : [];
+    return region ? `${placeText(region, language, withWeather)} ${t('trayNoAlert', language)}` : t('trayDefaultTooltip', language);
+}
+
+function tooltipText(withWeather = true) {
     const { language } = settingsStore.getSettings();
     if (noDataActive) return t('trayNoDataTooltip', language);
 
@@ -229,10 +251,9 @@ function tooltipText() {
     } else {
         const [upcoming] = getUpcomingPredictions(language, 1);
         if (upcoming) {
-            const etaText = formatDuration(Math.max(0, upcoming.predictedAt - Date.now()), language);
-            lines.push(`${t('forecastUpcoming', language)}: ${upcoming.name} ${t('forecastEtaLabel', language)} ${etaText}`);
+            lines.push(forecastLine(upcoming, language, withWeather));
         } else {
-            lines.push(t('trayDefaultTooltip', language));
+            lines.push(calmLine(language, withWeather));
         }
     }
     if (massAttackActive) {
@@ -241,11 +262,17 @@ function tooltipText() {
     if (getAlertSourcesStatus().degraded) {
         lines.push(t('trayDegradedTooltip', language));
     }
-    return lines.join('\n');
+    const text = lines.join('\n');
+    return withWeather && text.length > TOOLTIP_MAX_LENGTH ? tooltipText(false) : text;
+}
+
+function showTooltip() {
+    if (!tooltipOverride && trayInstance) trayInstance.setToolTip(tooltipText());
 }
 
 function refreshTooltip() {
-    if (!tooltipOverride) trayInstance.setToolTip(tooltipText());
+    showTooltip();
+    refreshWeather(showTooltip);
 }
 
 function refreshTrayLanguage() {
@@ -260,6 +287,7 @@ function updateTrayState(activeCount, totalCount, level) {
 
     const wasIdle = lastActiveCount === 0;
     lastActiveCount = activeCount;
+    alertsKnown = true;
     lastTotalCount = totalCount;
     massAttackActive = totalCount >= MASS_ATTACK_THRESHOLD;
     const previousLevelKey = alertLevelKey;
