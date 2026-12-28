@@ -63,7 +63,7 @@ Module._load = (request, parent, ...rest) => (request in stubs ? stubs[request] 
     updateTrayState(0, 0, null);
     await new Promise((resolve) => setImmediate(resolve));
     const realNow = Date.now;
-    Date.now = () => realNow() + 21 * 60000;
+    Date.now = () => realNow() + 2 * 60000;
     predictions = [{ uid: 31, name: 'м. Київ', predictedAt: Date.now() + 181 * 60000 }];
     updateTrayState(0, 0, null);
     await new Promise((resolve) => setImmediate(resolve));

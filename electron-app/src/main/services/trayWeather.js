@@ -44,8 +44,8 @@ async function refreshWeather(onChange) {
     askedFor = wanted;
     askedAt = Date.now();
     const data = await getWeather(uids);
+    if (!data || data.waiting) askedAt = Date.now() - REFRESH_MS + RETRY_MS;
     if (!data) return;
-    if (data.waiting) askedAt = Date.now() - REFRESH_MS + RETRY_MS;
     latest = data;
     onChange();
 }

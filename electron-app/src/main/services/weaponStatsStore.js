@@ -3,46 +3,54 @@
 
 const { logEvent } = require('./logger');
 const { loadLocalConfig } = require('./localConfig');
-
 const { PROXY_URL, proxyFetch, describeError } = require('./proxyConfig');
+const { createSourceLog } = require('./sourceLog');
+
 const REFRESH_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const RETRY_MS = 2 * 60 * 1000;
+
+const sourceLog = createSourceLog('Weapon stats (Kaggle)');
 
 let cached = null;
+let running = null;
+let timer = null;
 
-async function refresh() {
+async function load() {
+    const { alertProxyClientKey } = loadLocalConfig();
+    if (!alertProxyClientKey) return true;
+
     try {
-        const { alertProxyClientKey } = loadLocalConfig();
-        if (!alertProxyClientKey) return;
-
         const response = await proxyFetch(`${PROXY_URL}/weapon-stats`, {
             headers: { 'X-Client-Key': alertProxyClientKey },
         });
-        if (!response.ok) {
-            logEvent(`Weapon stats fetch failed (Kaggle): ${response.status}`, 'NETWORK');
-            return;
-        }
+        if (!response.ok) throw new Error(`status ${response.status}`);
 
         const data = await response.json();
-
-        if (!data || !data.dateRange || !data.totals || !Array.isArray(data.byCategory) || !Array.isArray(data.monthly)) {
-            logEvent('Weapon stats response missing expected fields (Kaggle)', 'WARNING');
-            return;
-        }
+        if (!data || !data.dateRange || !data.totals || !Array.isArray(data.byCategory) || !Array.isArray(data.monthly)) throw new Error('unexpected response');
 
         cached = data;
+        sourceLog.ok();
         logEvent(`Weapon stats updated (Kaggle): through ${cached.dateRange.to}`, 'NETWORK');
+        return true;
     } catch (err) {
-        logEvent(`Weapon stats fetch error (Kaggle): ${describeError(err)}`, 'NETWORK');
+        sourceLog.fail(describeError(err));
+        return false;
     }
 }
 
-function getLatestWeaponStats() {
+function refresh() {
+    if (running) return running;
+    clearTimeout(timer);
+    running = load().then((done) => {
+        running = null;
+        timer = setTimeout(refresh, done ? REFRESH_INTERVAL_MS : RETRY_MS);
+    });
+    return running;
+}
+
+async function getLatestWeaponStats() {
+    if (!cached) await refresh();
     return cached;
 }
 
-function startWeaponStatsRefresh() {
-    refresh();
-    setInterval(refresh, REFRESH_INTERVAL_MS);
-}
-
-module.exports = { startWeaponStatsRefresh, getLatestWeaponStats };
+module.exports = { startWeaponStatsRefresh: refresh, getLatestWeaponStats };

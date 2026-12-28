@@ -7,6 +7,7 @@ const { PROXY_URL, getClientVersion, proxyFetch, fetchWithTimeout, describeError
 
 const DIRECT_URL = 'https://raw.githubusercontent.com/cyterat/deepstate-map-data/main/data/deepstatemap_data_';
 const REFRESH_INTERVAL_MS = 30 * 60 * 1000;
+const RETRY_MS = 2 * 60 * 1000;
 const MAX_LOOKBACK_DAYS = 5;
 
 let cached = { geojson: null, date: null };
@@ -60,20 +61,21 @@ async function refresh() {
 
     if (!result || !result.geojson) {
         if (!cached.geojson) logEvent('Occupied territory: no snapshot available from DeepState', 'WARNING');
-        return;
+        return false;
     }
 
     if (cached.date !== result.date) logEvent(`Occupied territory updated (DeepState): ${result.date}`, 'NETWORK');
     cached = { geojson: result.geojson, date: result.date };
+    return true;
 }
 
 function getLatestOccupiedTerritory() {
     return cached;
 }
 
-function startOccupiedTerritoryRefresh() {
-    refresh();
-    setInterval(refresh, REFRESH_INTERVAL_MS);
+async function startOccupiedTerritoryRefresh() {
+    const done = await refresh();
+    setTimeout(startOccupiedTerritoryRefresh, done || cached.geojson ? REFRESH_INTERVAL_MS : RETRY_MS);
 }
 
 module.exports = { startOccupiedTerritoryRefresh, getLatestOccupiedTerritory };
