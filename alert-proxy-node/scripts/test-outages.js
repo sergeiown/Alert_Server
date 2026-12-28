@@ -33,6 +33,7 @@ const dtekPost = (text, hoursAgo) => parse.readDtekPost({ text, at: NOW - hoursA
 const areas = (text) => dtekPost(text, 1).map(({ uid, active, partial }) => `${uid} ${active ? (partial ? 'part' : 'full') : 'over'}`);
 const REMINDER = '\n\nНагадаємо, під час екстрених відключень графіки не діють.';
 assert.deepStrictEqual(areas(`‼️Київ, а також Броварський і Бориспільський райони Київщини: за командою Укренерго застосовані екстрені відключення${REMINDER}`), ['14 part', '31 full']);
+assert.deepStrictEqual(areas(`‼️Київ, а також Броварський, Бориспільський, Вишгородський та Бучанський райони області: за командою Укренерго застосовані екстрені відключення${REMINDER}`), ['14 part', '31 full']);
 assert.deepStrictEqual(areas(`‼️Київська область: за командою Укренерго також запроваджені екстрені відключення${REMINDER}`), ['14 full']);
 assert.deepStrictEqual(areas('Київ: повертаємо світло після нової атаки\n\nЧастина Лівого берега досі без світла. По всьому Києву діють екстрені відключення.'), ['31 full']);
 assert.deepStrictEqual(areas('‼️Київ: в частині Подільського та Оболонського районів застосовані екстрені відключення'), ['31 part']);
