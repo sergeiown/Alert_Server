@@ -140,6 +140,11 @@ Object.values(LIMITED).forEach((entry) => assert.match(entry.url, /^https:\/\//)
     await warned.refreshAll();
     assert.strictEqual(warned.describe('31').emergency.partial, false);
     assert.strictEqual(warned.describe('14').emergency, null);
+    const mirrored = createOutages({ regions: { 31: { ...region, load: async () => ({ days: [], emergency: { text: 'x', partial: false } }) }, 14: { ...region, load: async () => ({ days: [], emergency: { text: 'x', partial: false } }) } }, channel, now: () => clock, warn: () => {} });
+    await mirrored.refreshAll();
+    assert.strictEqual(mirrored.describe('31').emergency.at, warned.describe('31').emergency.at);
+    assert.ok(mirrored.describe('31').emergency.at);
+    assert.deepStrictEqual(mirrored.describe('14').emergency, { text: 'x', partial: false, at: null });
     silent = true;
     clock += HOUR;
     await warned.refreshAll();

@@ -19,6 +19,7 @@ import { normalizeOblastName, normalizeRaionName } from './regionNameUtils.js';
 import { createSearchControl } from './mapSearch.js';
 import { createKyivRaionLabels } from './kyivRaionLabels.js';
 import { addMapSummary } from './mapSummary.js';
+import { addMapGuide } from './mapGuide.js';
 import { kyivPadding } from './kyivFit.js';
 import { UKRAINE_OUTLINE } from './ukraineOutline.js';
 import { metersPerPixel } from './outlineOffset.js';
@@ -721,6 +722,8 @@ async function main() {
 
     const deepStateAttributionHtml = labelledLink(strings.liveMapDeepStateAttribution, 'deepStateAttribution', 'DeepState');
     map.attributionControl.addAttribution(deepStateAttributionHtml);
+
+    if (!window.alertMapWeb) addMapGuide(map, strings, window.alertServerLiveMap.openExternal);
 
     new CenterControl({ title: strings.liveMapCenterButtonTitle, onClick: fitAndLockMinZoom }).addTo(map);
 

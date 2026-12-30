@@ -126,8 +126,12 @@ export function buildOutagesTab({ outages, picks, mine, names }, strings, isEngl
         const note = (text, extra = '') => card.appendChild(element('p', `outage-note ${extra}`, text));
         if (!region.checkedAt) return note(strings.infoOutageUnavailable);
         if (now - region.checkedAt > STALE_MS) return note(strings.infoOutageStale.replace('{time}', stamp(region.checkedAt)));
-        if (region.emergency && !region.emergency.partial) return note(strings.infoOutageEmergency, 'alarm');
-        if (region.emergency) note(strings.infoOutageEmergencyPart, 'alarm');
+        if (region.emergency) {
+            const { partial, at } = region.emergency;
+            const alarm = note(partial ? strings.infoOutageEmergencyPart : strings.infoOutageEmergency, 'alarm');
+            if (at) alarm.appendChild(element('small', '', strings.infoOutageEmergencyAt.replace('{time}', stamp(at))));
+            if (!partial) return alarm;
+        }
         if (!queue) return note(region.address ? strings.infoOutagePickAddress : strings.infoOutagePick);
 
         const today = region.days.find((day) => day.date === todayKey);
@@ -279,7 +283,6 @@ export function buildOutagesTab({ outages, picks, mine, names }, strings, isEngl
             }
             schedule(card, region, queue);
             if (region.note === 'cek') card.appendChild(element('p', 'outage-meta', strings.infoOutageCek));
-            if (region.mirror) card.appendChild(element('p', 'outage-meta', strings.infoOutageMirror));
             actions.appendChild(siteLink(region.url));
         }
         const remove = element('button', 'ui-button small', strings.infoOutageRemove);
@@ -292,6 +295,7 @@ export function buildOutagesTab({ outages, picks, mine, names }, strings, isEngl
     if (chosen.length) root.appendChild(grid);
     else root.appendChild(element('p', 'info-note', strings.infoOutagesNoRegions));
 
-    root.appendChild(element('p', 'info-source', strings.infoOutageNotice));
+    const mirrored = chosen.some((pick) => available.find((entry) => entry.uid === pick.uid).mirror);
+    root.appendChild(element('p', 'info-source', mirrored ? `${strings.infoOutageNotice} ${strings.infoOutageMirror}` : strings.infoOutageNotice));
     return root;
 }

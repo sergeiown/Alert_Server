@@ -707,6 +707,13 @@ details.info-section summary {
     font-variant-numeric: tabular-nums;
 }
 
+.outage-note small {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    opacity: 0.85;
+}
+
 .outage-meta {
     margin: 8px 0 0;
     font-size: 12px;

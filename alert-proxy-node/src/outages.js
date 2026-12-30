@@ -111,6 +111,12 @@ function createOutages({ regions = REGIONS, channel = null, now = Date.now, warn
         await Promise.all([...[...states.keys()].map(refresh), ...(notices ? [refreshNotices()] : [])]);
     }
 
+    function emergencyOf(uid, own) {
+        if (own && own.at) return own;
+        const posted = notices && parse.dtekEmergencyAt(notices.events, uid, now());
+        return own ? { ...own, at: posted ? posted.at : null } : posted || null;
+    }
+
     function describe(uid) {
         if (LIMITED[uid]) return { uid: Number(uid), limited: true, ...LIMITED[uid] };
         const region = regions[uid];
@@ -128,7 +134,7 @@ function createOutages({ regions = REGIONS, channel = null, now = Date.now, warn
             note: region.note || null,
             queues: [...names].sort((a, b) => Number(a) - Number(b)),
             checkedAt: state.source.okAt,
-            emergency: state.emergency || (notices && parse.dtekEmergencyAt(notices.events, uid, now())) || null,
+            emergency: emergencyOf(uid, state.emergency),
             days: parse.nearDays(state.days, now()),
         };
     }

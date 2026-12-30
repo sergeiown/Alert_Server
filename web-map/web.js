@@ -50,7 +50,7 @@
               privacyTitle: 'Privacy',
               privacyText: 'No cookies and no trackers. Language, theme and layers are kept only in your browser. We do not record IP addresses.',
               openSourceTitle: 'Open source',
-              openSourceText: 'The code of the map and its server is open, except for the Kyiv monitoring:',
+              openSourceText: 'The code of the map and its server is open:',
               licences: 'Map: OpenStreetMap (ODbL), Protomaps, ESA WorldCover (CC BY 4.0), Mapzen, slawomirmatuszak/ukrainian_geodata (CC BY 4.0). Weather: Open-Meteo (CC BY 4.0). Engine: Leaflet (BSD-2-Clause). Font: IBM Plex (OFL).',
               close: 'Close',
               updateAvailable: 'A new version of the map is available',
@@ -98,7 +98,7 @@
               privacyTitle: 'Приватність',
               privacyText: 'Без cookies і трекерів. Мова, тема й шари зберігаються лише у вашому браузері. IP-адреси не записуємо.',
               openSourceTitle: 'Відкритий код',
-              openSourceText: 'Код мапи й сервера відкритий, крім моніторингу Києва:',
+              openSourceText: 'Код мапи й сервера відкритий:',
               licences: 'Мапа: OpenStreetMap (ODbL), Protomaps, ESA WorldCover (CC BY 4.0), Mapzen, slawomirmatuszak/ukrainian_geodata (CC BY 4.0). Погода: Open-Meteo (CC BY 4.0). Рушій: Leaflet (BSD-2-Clause). Шрифт: IBM Plex (OFL).',
               close: 'Закрити',
               updateAvailable: 'Доступна нова версія мапи',
@@ -328,53 +328,10 @@
     const dialog = document.getElementById('aboutDialog');
     document.getElementById('aboutClose').setAttribute('aria-label', text.close);
 
-    const iconTheme = () => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-
-    function threatPicture(extra, count) {
-        const theme = iconTheme();
-        const badge = count ? `<span class="threat-cluster-badge">${count}</span>` : '';
-        return `<span class="threat-icon threat-icon-palette ${extra}"><svg viewBox="0 0 24 24" width="24" height="24"><use href="#kti-${theme}-shahed"/></svg>${badge}</span>`;
-    }
-
-    function sign(html, label) {
-        const picture = el('span', { class: 'about-sign' });
-        picture.innerHTML = html;
-        return el('li', {}, [picture, el('span', { text: label })]);
-    }
-
-    function kyivPicture(key, { turn = 0, count = 0, extra = '' } = {}) {
-        const badge = count ? `<span class="kt-cnt">${count}</span>` : '';
-        return `<span class="about-target ${extra}"><svg viewBox="0 0 24 24" width="26" height="26" style="overflow: visible; transform: rotate(${turn}deg)"><use href="#kti-${iconTheme()}-${key}"/></svg>${badge}</span>`;
-    }
-
-    function kyivSigns(swatch, toggle) {
-        const loiter = '<svg viewBox="0 0 40 40" width="34" height="34" fill="none" stroke="#cf5400" stroke-width="2.4" stroke-linecap="round"><path d="M20 5a15 15 0 0 1 15 15M20 35A15 15 0 0 1 5 20"/><path d="M31 17l4 5 4-5M1 23l4-5 4 5" stroke-linejoin="round"/></svg>';
-        return [
-            sign(swatch('red') + swatch('yellow'), text.readLevels),
-            sign(swatch('both'), text.readBoth),
-            sign(kyivPicture('jet', { turn: 55 }), text.kyivHeading),
-            sign(kyivPicture('shahed', { count: 3 }), text.kyivCount),
-            sign(kyivPicture('jet', { extra: 'stale' }), text.kyivStale),
-            sign(kyivPicture('jet', { extra: 'blink' }), text.kyivBlink),
-            sign('<i class="about-swatch zone"></i>', text.kyivZone),
-            sign(loiter, text.kyivLoiter),
-            sign('<i class="about-swatch outline"></i>', text.kyivOutline),
-            ...(toggle ? [sign(`<b class="about-button">${toggle.outerHTML}</b>`, text.kyivBack)] : []),
-        ];
-    }
-
-    function buildAbout() {
+    function buildAbout(buildSigns) {
         const features = web.getFeatures();
         const kyiv = Boolean(document.querySelector('.kyiv-mode-active'));
-        const swatch = (kind) => `<i class="about-swatch ${kind}"></i>`;
-        const toggle = document.querySelector('.leaflet-control-kyiv-toggle svg');
-        const signs = el('ul', { class: 'about-signs' }, kyiv ? kyivSigns(swatch, toggle) : [
-            sign(swatch('red') + swatch('yellow'), text.readLevels),
-            sign(swatch('both'), text.readBoth),
-            ...(features.occupied ? [sign(swatch('occupied'), text.readOccupied)] : []),
-            ...(features.threats ? [sign(threatPicture('', 3), text.readCluster), sign(threatPicture('threat-icon-uncertain', 0), text.readUncertain)] : []),
-            ...(features.kyiv && toggle ? [sign(`<b class="about-button">${toggle.outerHTML}</b>`, text.readKyiv)] : []),
-        ]);
+        const signs = buildSigns(text, { kyivMode: kyiv, ...features });
         const source = (name, parts) => [el('dt', { text: name }), el('dd', {}, parts)];
         const sources = el('dl', { class: 'about-sources' }, [
             ...source(text.dataAlerts, [link('https://alerts.in.ua/', 'alerts.in.ua'), ', ', link('https://www.ukrainealarm.com/', 'UkraineAlarm')]),
@@ -401,8 +358,9 @@
         );
     }
 
-    aboutButton.addEventListener('click', () => {
-        buildAbout();
+    aboutButton.addEventListener('click', async () => {
+        const { buildSigns } = await import('./mapGuide.js');
+        buildAbout(buildSigns);
         if (typeof dialog.showModal === 'function') dialog.showModal();
     });
 

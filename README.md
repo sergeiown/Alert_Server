@@ -29,7 +29,7 @@ A Windows app that keeps an eye on air-raid alerts across Ukraine so you don't h
 
 Left-click the tray icon to open **Current status**: a tile for every region you monitor, calm ones included. The main window behind it is a menu of tiles - status, live map, alert forecast, information, settings, event log and about - and the usual close cross sends it to the tray (a setting decides whether it quits instead). The status tile also keeps an eye on the calendar: it dresses up for holidays, and on days of remembrance it goes quiet and grey instead. There is a switch for that too, no hard feelings.
 
-The **Live map** shows everything at once; the **Kyiv** button zooms into a circle of about 38 km around the capital. There every target heading for the city gets its type, its path so far and a rough idea of where it is going, districts are shaded by their alert level, and a feed keeps the notices of the last 12 hours. Click a target for its details. The feed, the weather, the legend and the other panels can each be switched off in the layers menu.
+The **Live map** shows everything at once; the **Kyiv** button zooms into a circle of about 38 km around the capital. There every target heading for the city gets its type, its path so far and a rough idea of where it is going, districts are shaded by their alert level, and a feed keeps the notices of the last 12 hours. Click a target for its details, or zoom in until the bridges get their names. If some sign on the map leaves you puzzled, the **More details** button in the Information panel explains them all, with a separate guide for Kyiv. The feed, the weather, the legend and the other panels can each be switched off in the layers menu.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/live-map-en-dark.png">
@@ -55,9 +55,9 @@ The **Live map** shows everything at once; the **Kyiv** button zooms into a circ
 
 **Information** gathers what is worth knowing between the alerts. It has two groups of pages.
 
-*For your regions:*
+*For your regions* (outages and weather can be shown as tiles or as a compact list):
 
-- **Power outages.** Pick your region and outage group and see the hours for today and tomorrow, what is on right now and when the next outage is due. In Kyiv city and in Dnipropetrovsk, Lviv and Mykolaiv regions the group can be found by address. Hours are shown for 11 areas where the power company publishes a schedule a program can read reliably. For the rest there is an honest card with a link to the company's page, because a guessed schedule is worse than none. Optionally, a notification arrives before the lights go out: 30 minutes ahead by default, anything from 5 minutes to 3 hours if you prefer.
+- **Power outages.** Pick your region and outage group and see the hours for today and tomorrow, what is on right now and when the next outage is due. In Kyiv city and in Dnipropetrovsk, Lviv and Mykolaiv regions the group can be found by address. Hours are shown for 11 areas where the power company publishes a schedule a program can read reliably. For the rest there is an honest card with a link to the company's page, because a guessed schedule is worse than none. When emergency outages cancel the schedule, the card says so instead of showing hours nobody follows. Optionally, a notification arrives before the lights go out: 30 minutes ahead by default, anything from 5 minutes to 3 hours if you prefer.
 - **Weather and warnings.** Current weather and a two-day outlook for the places you monitor, plus severe weather warnings from the Ukrainian Hydrometeorological Center. Those can come as notifications too, from the level you choose. They wait politely if there is an alert going on.
 - **Official messages.** Evacuation, curfew, water, heating, roads and the like, picked automatically from the official channels of regional and Kyiv city administrations, each with a link to the original. The messages are in Ukrainian, and the automatic picker is not infallible.
 
