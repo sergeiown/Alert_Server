@@ -17,26 +17,41 @@
               statusStale: 'Data is stale',
               statusTitle: 'Connection status',
               title: 'About this map',
-              warningTitle: 'Important',
-              warning:
-                  'This is an unofficial, informational map. It is not an official alert system and must not be your only source or used for critical decisions. Updates can be delayed and data can contain errors. When the official siren sounds, go to a shelter.',
-              dataTitle: 'Data',
-              alertsLine: 'Alerts:',
-              alertsNote: 'merged on the server and pushed to this page as soon as they change.',
-              neptunLine: 'Threat data:',
-              neptunNote: 'Data: Air alert map',
-              kyivLine: 'Threats over Kyiv:',
-              kyivNote: 'our own monitoring of public reports by monitoring services, processed on the project server; NEPTUN steps in as a backup if it goes quiet.',
-              frontLine: 'Front line: open data from',
-              frontNote: 'read from a public GitHub mirror of the DeepStateMap.live data, updated daily.',
-              mapTitle: 'Map',
-              mapText:
-                  'Streets, water and place names come from OpenStreetMap (ODbL) via Protomaps, ground colours from ESA WorldCover (CC BY 4.0), relief shading from Mapzen, region and district boundaries from slawomirmatuszak/ukrainian_geodata (CC BY 4.0). The map engine is Leaflet (BSD-2-Clause), the font is IBM Plex (OFL). All map files are served from the project server, so no third-party service sees who opens the map.',
+              warningTitle: 'Important.',
+              warning: 'This is an unofficial map. Data can be late or contain errors. When the siren sounds, go to a shelter even if the map looks calm.',
+              readTitle: 'How to read the map',
+              readLevels: 'alert, the colour shows its level',
+              readBoth: 'two alert levels at once',
+              readOccupied: 'occupied territory',
+              readCluster: 'several threats close together, tap to see each one',
+              readUncertain: 'the threat is not confirmed yet',
+              readKyiv: 'opens the detailed map of Kyiv',
+              readZoom: 'The closer you zoom in, the more details appear.',
+              kyivTitle: 'About the Kyiv map',
+              kyivHeading: 'the target, turned the way it is flying',
+              kyivCount: 'several targets flying together',
+              kyivStale: 'no fresh reports, the position is approximate',
+              kyivBlink: 'blinks: heading to Kyiv, exact position unknown',
+              kyivZone: 'approximate area of a missile threat',
+              kyivLoiter: 'circling over one place',
+              kyivOutline: 'dashes around the city: a missile strike is possible',
+              kyivBack: 'returns to the map of Ukraine',
+              kyivNote: 'Tap a target to see its path, heading and time to the city. The feed keeps the events of the last 12 hours.',
+              kyivBackup: 'our own monitoring of public reports, backup: ',
+              dataTitle: 'Where the data comes from',
+              dataAlerts: 'Alerts',
+              dataThreats: 'Threats',
+              dataNeptun: 'Data: Air alert map - ',
+              dataKyiv: 'Threats over Kyiv',
+              dataKyivNote: 'our own monitoring of public reports, NEPTUN as a backup',
+              dataFront: 'Front line',
+              dataFrontNote: ', updated daily',
+              dataWeather: 'Weather',
               privacyTitle: 'Privacy',
-              privacyText:
-                  'No cookies and no trackers. Your language, theme and layer choices are kept only in your browser. IP addresses are not written to logs or a database; they are held briefly in memory only to limit abusive request rates. Only anonymous per-page counters are kept.',
+              privacyText: 'No cookies and no trackers. Language, theme and layers are kept only in your browser. We do not record IP addresses.',
               openSourceTitle: 'Open source',
-              openSourceText: 'The code of this map and its server is open (the Kyiv monitoring itself is not):',
+              openSourceText: 'The code of the map and its server is open, except for the Kyiv monitoring:',
+              licences: 'Map: OpenStreetMap (ODbL), Protomaps, ESA WorldCover (CC BY 4.0), Mapzen, slawomirmatuszak/ukrainian_geodata (CC BY 4.0). Weather: Open-Meteo (CC BY 4.0). Engine: Leaflet (BSD-2-Clause). Font: IBM Plex (OFL).',
               close: 'Close',
               updateAvailable: 'A new version of the map is available',
               updateAction: 'Update',
@@ -50,26 +65,41 @@
               statusStale: 'Дані застаріли',
               statusTitle: 'Стан з’єднання',
               title: 'Про цю мапу',
-              warningTitle: 'Важливо',
-              warning:
-                  'Це неофіційна інформаційна мапа. Вона не є офіційною системою оповіщення, не має бути вашим єдиним джерелом і не призначена для критичних рішень. Оновлення можуть запізнюватись, а дані містити помилки. Коли лунає офіційна сирена, прямуйте в укриття.',
-              dataTitle: 'Дані',
-              alertsLine: 'Тривоги:',
-              alertsNote: 'зводяться на сервері й надсилаються на цю сторінку одразу, щойно змінюються.',
-              neptunLine: 'Дані про загрози:',
-              neptunNote: 'Дані: Карта повітряних тривог',
-              kyivLine: 'Загрози над Києвом:',
-              kyivNote: 'власний моніторинг публічних повідомлень моніторингових служб, обробляється на сервері проєкту; якщо він замовкне, на заміну автоматично стає NEPTUN.',
-              frontLine: 'Лінія фронту: відкриті дані',
-              frontNote: 'береться з публічного дзеркала даних DeepStateMap.live на GitHub, оновлюється щодня.',
-              mapTitle: 'Мапа',
-              mapText:
-                  'Вулиці, вода й назви - з OpenStreetMap (ODbL) через Protomaps, кольори поверхні - з ESA WorldCover (CC BY 4.0), тіні рельєфу - з Mapzen, кордони областей і районів - з slawomirmatuszak/ukrainian_geodata (CC BY 4.0). Рушій мапи - Leaflet (BSD-2-Clause), шрифт - IBM Plex (OFL). Усі файли мапи віддає сервер проєкту, тож жоден сторонній сервіс не бачить, хто її відкриває.',
+              warningTitle: 'Важливо.',
+              warning: 'Це неофіційна мапа. Дані можуть запізнюватись або містити помилки. Коли лунає сирена, прямуйте в укриття, навіть якщо на мапі спокійно.',
+              readTitle: 'Як читати мапу',
+              readLevels: 'тривога, колір показує її рівень',
+              readBoth: 'діють одразу два рівні тривоги',
+              readOccupied: 'окупована територія',
+              readCluster: 'кілька загроз поруч, натисніть, щоб побачити кожну',
+              readUncertain: 'загрозу ще не підтверджено',
+              readKyiv: 'відкриває детальну мапу Києва',
+              readZoom: 'Що ближче мапа, то більше на ній подробиць.',
+              kyivTitle: 'Про мапу Києва',
+              kyivHeading: 'ціль, повернута в бік польоту',
+              kyivCount: 'кілька цілей летять разом',
+              kyivStale: 'свіжих повідомлень немає, місце приблизне',
+              kyivBlink: 'блимає: летить на Київ, точне місце невідоме',
+              kyivZone: 'орієнтовний район ракетної загрози',
+              kyivLoiter: 'кружляє на одному місці',
+              kyivOutline: 'пунктир навколо міста: можливий ракетний обстріл',
+              kyivBack: 'повертає до мапи України',
+              kyivNote: 'Натисніть на ціль, щоб побачити її шлях, напрямок і час до міста. У стрічці зберігаються події за 12 годин.',
+              kyivBackup: 'власний моніторинг відкритих повідомлень, у резерві ',
+              dataTitle: 'Звідки дані',
+              dataAlerts: 'Тривоги',
+              dataThreats: 'Загрози',
+              dataNeptun: 'Дані: Карта повітряних тривог - ',
+              dataKyiv: 'Загрози над Києвом',
+              dataKyivNote: 'власний моніторинг відкритих повідомлень, у резерві NEPTUN',
+              dataFront: 'Лінія фронту',
+              dataFrontNote: ', оновлюється щодня',
+              dataWeather: 'Погода',
               privacyTitle: 'Приватність',
-              privacyText:
-                  'Без cookies і трекерів. Вибір мови, теми та шарів зберігається лише у вашому браузері. IP-адреси не записуються в журнали чи базу даних; вони короткочасно лишаються в пам’яті лише для обмеження надмірної частоти запитів. Зберігаються тільки знеособлені лічильники за сторінками.',
+              privacyText: 'Без cookies і трекерів. Мова, тема й шари зберігаються лише у вашому браузері. IP-адреси не записуємо.',
               openSourceTitle: 'Відкритий код',
-              openSourceText: 'Код цієї мапи та її сервера відкритий (крім самого моніторингу Києва):',
+              openSourceText: 'Код мапи й сервера відкритий, крім моніторингу Києва:',
+              licences: 'Мапа: OpenStreetMap (ODbL), Protomaps, ESA WorldCover (CC BY 4.0), Mapzen, slawomirmatuszak/ukrainian_geodata (CC BY 4.0). Погода: Open-Meteo (CC BY 4.0). Рушій: Leaflet (BSD-2-Clause). Шрифт: IBM Plex (OFL).',
               close: 'Закрити',
               updateAvailable: 'Доступна нова версія мапи',
               updateAction: 'Оновити',
@@ -298,34 +328,76 @@
     const dialog = document.getElementById('aboutDialog');
     document.getElementById('aboutClose').setAttribute('aria-label', text.close);
 
+    const iconTheme = () => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+
+    function threatPicture(extra, count) {
+        const theme = iconTheme();
+        const badge = count ? `<span class="threat-cluster-badge">${count}</span>` : '';
+        return `<span class="threat-icon threat-icon-palette ${extra}"><svg viewBox="0 0 24 24" width="24" height="24"><use href="#kti-${theme}-shahed"/></svg>${badge}</span>`;
+    }
+
+    function sign(html, label) {
+        const picture = el('span', { class: 'about-sign' });
+        picture.innerHTML = html;
+        return el('li', {}, [picture, el('span', { text: label })]);
+    }
+
+    function kyivPicture(key, { turn = 0, count = 0, extra = '' } = {}) {
+        const badge = count ? `<span class="kt-cnt">${count}</span>` : '';
+        return `<span class="about-target ${extra}"><svg viewBox="0 0 24 24" width="26" height="26" style="overflow: visible; transform: rotate(${turn}deg)"><use href="#kti-${iconTheme()}-${key}"/></svg>${badge}</span>`;
+    }
+
+    function kyivSigns(swatch, toggle) {
+        const loiter = '<svg viewBox="0 0 40 40" width="34" height="34" fill="none" stroke="#cf5400" stroke-width="2.4" stroke-linecap="round"><path d="M20 5a15 15 0 0 1 15 15M20 35A15 15 0 0 1 5 20"/><path d="M31 17l4 5 4-5M1 23l4-5 4 5" stroke-linejoin="round"/></svg>';
+        return [
+            sign(swatch('red') + swatch('yellow'), text.readLevels),
+            sign(swatch('both'), text.readBoth),
+            sign(kyivPicture('jet', { turn: 55 }), text.kyivHeading),
+            sign(kyivPicture('shahed', { count: 3 }), text.kyivCount),
+            sign(kyivPicture('jet', { extra: 'stale' }), text.kyivStale),
+            sign(kyivPicture('jet', { extra: 'blink' }), text.kyivBlink),
+            sign('<i class="about-swatch zone"></i>', text.kyivZone),
+            sign(loiter, text.kyivLoiter),
+            sign('<i class="about-swatch outline"></i>', text.kyivOutline),
+            ...(toggle ? [sign(`<b class="about-button">${toggle.outerHTML}</b>`, text.kyivBack)] : []),
+        ];
+    }
+
     function buildAbout() {
         const features = web.getFeatures();
-        const dataList = el('ul', {}, [
-            el('li', {}, [`${text.alertsLine} `, link('https://alerts.in.ua/', 'alerts.in.ua'), ', ', link('https://www.ukrainealarm.com/', 'UkraineAlarm'), ` - ${text.alertsNote}`]),
+        const kyiv = Boolean(document.querySelector('.kyiv-mode-active'));
+        const swatch = (kind) => `<i class="about-swatch ${kind}"></i>`;
+        const toggle = document.querySelector('.leaflet-control-kyiv-toggle svg');
+        const signs = el('ul', { class: 'about-signs' }, kyiv ? kyivSigns(swatch, toggle) : [
+            sign(swatch('red') + swatch('yellow'), text.readLevels),
+            sign(swatch('both'), text.readBoth),
+            ...(features.occupied ? [sign(swatch('occupied'), text.readOccupied)] : []),
+            ...(features.threats ? [sign(threatPicture('', 3), text.readCluster), sign(threatPicture('threat-icon-uncertain', 0), text.readUncertain)] : []),
+            ...(features.kyiv && toggle ? [sign(`<b class="about-button">${toggle.outerHTML}</b>`, text.readKyiv)] : []),
+        ]);
+        const source = (name, parts) => [el('dt', { text: name }), el('dd', {}, parts)];
+        const sources = el('dl', { class: 'about-sources' }, [
+            ...source(text.dataAlerts, [link('https://alerts.in.ua/', 'alerts.in.ua'), ', ', link('https://www.ukrainealarm.com/', 'UkraineAlarm')]),
+            ...(kyiv ? source(text.dataThreats, [text.kyivBackup, link('https://neptun.in.ua/', 'NEPTUN')]) : []),
+            ...(features.threats && !kyiv ? source(text.dataThreats, [text.dataNeptun, link('https://neptun.in.ua/', 'NEPTUN')]) : []),
+            ...(features.kyiv && !kyiv ? source(text.dataKyiv, [text.dataKyivNote]) : []),
+            ...(features.occupied && !kyiv ? source(text.dataFront, [link('https://deepstatemap.live/', 'DeepStateMap.live'), text.dataFrontNote]) : []),
+            ...source(text.dataWeather, [link('https://open-meteo.com/', 'Open-Meteo')]),
         ]);
 
-        if (features.threats) {
-            dataList.appendChild(el('li', {}, [`${text.neptunLine} `, link('https://neptun.in.ua/', 'NEPTUN'), ` (${text.neptunNote} - NEPTUN)`]));
-        }
-        if (features.kyiv) {
-            dataList.appendChild(el('li', {}, [`${text.kyivLine} ${text.kyivNote}`]));
-        }
-        if (features.occupied) {
-            dataList.appendChild(el('li', {}, [`${text.frontLine} `, link('https://deepstatemap.live/', 'DeepStateMap.live'), ` - ${text.frontNote}`]));
-        }
-
-        const body = document.getElementById('aboutBody');
-        body.replaceChildren(
-            el('h2', { id: 'aboutTitle', text: text.title }),
-            el('div', { class: 'about-warning' }, [el('strong', { text: `${text.warningTitle}. ` }), text.warning]),
+        document.getElementById('aboutBody').replaceChildren(
+            el('h2', { id: 'aboutTitle', text: kyiv ? text.kyivTitle : text.title }),
+            el('p', { class: 'about-warning' }, [el('strong', { text: `${text.warningTitle} ` }), text.warning]),
+            el('h3', { text: text.readTitle }),
+            signs,
+            el('p', { class: 'about-note', text: kyiv ? text.kyivNote : text.readZoom }),
             el('h3', { text: text.dataTitle }),
-            dataList,
-            el('h3', { text: text.mapTitle }),
-            el('p', { text: text.mapText }),
+            sources,
             el('h3', { text: text.privacyTitle }),
             el('p', { text: text.privacyText }),
             el('h3', { text: text.openSourceTitle }),
-            el('p', {}, [`${text.openSourceText} `, link('https://github.com/sergeiown/Alert_Server', 'github.com/sergeiown/Alert_Server')])
+            el('p', {}, [`${text.openSourceText} `, link('https://github.com/sergeiown/Alert_Server', 'github.com/sergeiown/Alert_Server')]),
+            el('p', { class: 'about-licences', text: text.licences })
         );
     }
 
