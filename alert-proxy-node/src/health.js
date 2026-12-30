@@ -19,6 +19,7 @@ const WEBHOOK_BROKEN_REPORT_MS = 15 * 60 * 1000;
 const UKRAINEALARM_SNAPSHOT_WARN_MS = 6 * 60 * 1000;
 const UKRAINEALARM_SNAPSHOT_CRIT_MS = 20 * 60 * 1000;
 const NEPTUN_STREAM_DOWN_MS = 5 * 60 * 1000;
+const NEPTUN_THREATS_STALE_MS = 3 * 60 * 1000;
 const NEPTUN_ALERTS_STALE_MS = 5 * 60 * 1000;
 const BACKUP_STALE_MS = 36 * 60 * 60 * 1000;
 const OCCUPIED_STALE_MS = 14 * 60 * 60 * 1000;
@@ -90,17 +91,22 @@ function evaluate(status, flags) {
             if (officialNotOk.length === 2) {
                 add('crit', 'merged-official-down', 'both alerts.in.ua and UkraineAlarm are not fresh, merged stream is degraded');
             } else if (notOk.length) {
-                add('warn', 'merged-degraded', `merged alert stream is degraded: ${notOk.map(([key, source]) => `${key} ${source.state}`).join(', ')}`, { sources: notOk.map(([key, source]) => ({ key, state: source.state })) });
+                add(officialNotOk.length ? 'warn' : 'info', 'merged-degraded', `merged alert stream is degraded: ${notOk.map(([key, source]) => `${key} ${source.state}`).join(', ')}`, { sources: notOk.map(([key, source]) => ({ key, state: source.state })) });
             }
         }
     }
 
     const neptun = status.neptun;
     if (!neptun.stream.connected && (neptun.stream.lastMessageAgeMs === null || neptun.stream.lastMessageAgeMs > NEPTUN_STREAM_DOWN_MS)) {
-        add('warn', 'neptun-stream', 'Neptun stream is down');
+        add('info', 'neptun-stream', 'Neptun stream is down, threats come from plain requests');
+    }
+    if (neptun.threats && neptun.threats.ageMs !== null && neptun.threats.ageMs > NEPTUN_THREATS_STALE_MS) {
+        const minutes = Math.floor(neptun.threats.ageMs / 60000);
+        add('warn', 'neptun-threats', `Neptun does not answer, threats on the map of Ukraine are ${minutes} min old`, { minutes });
     }
     if (neptun.alerts.currentError || neptun.alerts.cacheAgeMs === null || neptun.alerts.cacheAgeMs > NEPTUN_ALERTS_STALE_MS) {
-        add('warn', 'neptun-alerts', 'Neptun alerts are stale or failing');
+        const officialFresh = Boolean(merged && merged.ready && merged.sources) && ['ia', 'ua'].every((key) => merged.sources[key].state === 'ok');
+        add(officialFresh ? 'info' : 'warn', 'neptun-alerts', 'Neptun alerts are stale or failing');
     }
 
     if (status.occupied.cacheAgeMs === null || status.occupied.cacheAgeMs > OCCUPIED_STALE_MS) {

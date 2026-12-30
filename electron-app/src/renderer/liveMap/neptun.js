@@ -362,12 +362,32 @@ const APPROX_SWATCH_HTML =
     `<span class="legend-swatch"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="${UNCERTAINTY_CIRCLE_COLOR}" ` +
     'stroke-width="1.5" stroke-opacity="0.9" stroke-dasharray="3 2.5"><circle cx="12" cy="12" r="10"/></svg></span>';
 
+const LEGEND_CLOSED_KEY = 'alertServer.legendClosed';
+
+function readLegendClosed() {
+    try {
+        return localStorage.getItem(LEGEND_CLOSED_KEY) === '1';
+    } catch (err) {
+        return false;
+    }
+}
+
 function buildLegend(strings) {
     const legend = L.control({ position: 'bottomleft' });
     let container = null;
 
     legend.onAdd = () => {
         container = L.DomUtil.create('div', 'threat-legend');
+        L.DomEvent.disableClickPropagation(container);
+        container.classList.toggle('legend-closed', readLegendClosed());
+        container.addEventListener('click', () => {
+            const closed = container.classList.toggle('legend-closed');
+            try {
+                localStorage.setItem(LEGEND_CLOSED_KEY, closed ? '1' : '0');
+            } catch (err) {
+                void err;
+            }
+        });
         legend.update({ confirmedTypeKeys: [], uncertainTypeKeys: [], hasApprox: false, hasTrail: false, hasForecast: false });
         return container;
     };
@@ -588,6 +608,7 @@ function startNeptunLayer(map, strings, language, onCountChange, readyPromise) {
     const ICON_SWAP_DURATION_MS = 450;
     const ICON_SWAP_SPREAD_MS = 80;
     const EXTRAPOLATION_TICK_MS = 1000;
+    const LABELS_CHECK_MS = 4000;
     const DRIFT_LIMIT_MIN = { uav: 12, recon: 12, fpv: 10, missile: 5, kab: 4, ballistic: 1.5, mig31k: 6, unknown: 6 };
     const DRIFT_MAX_KM = { uav: 18, recon: 12, fpv: 10, missile: 30, kab: 10, ballistic: 20, mig31k: 24, unknown: 10 };
     const EARTH_RADIUS_KM = 6371;
@@ -1197,7 +1218,8 @@ function startNeptunLayer(map, strings, language, onCountChange, readyPromise) {
             }
         }
 
-        const inLegendArea = (t) => !kyivMode || nearKyiv(t);
+        const view = map.getBounds();
+        const inLegendArea = (t) => (!kyivMode || nearKyiv(t)) && view.contains([t.lat, t.lon]);
         const legendThreats = pointThreats.filter(inLegendArea);
         const legendSingles = singles.filter(inLegendArea);
         legend.update({
@@ -1426,6 +1448,7 @@ function startNeptunLayer(map, strings, language, onCountChange, readyPromise) {
             activeMarkers.set(threat.id, marker);
             fadeInMarker(marker);
         });
+        if (!isExtrapolation) map.fire('threatsdrawn');
     }
 
     const TRAIL_REVEAL_DELAY_MS = 800;
@@ -1463,6 +1486,7 @@ function startNeptunLayer(map, strings, language, onCountChange, readyPromise) {
     window.alertServerLiveMap.onThreatsUpdated((threats) => renderThreats(threats));
 
     setInterval(() => renderThreats(extrapolatedThreats(), { isExtrapolation: true }), EXTRAPOLATION_TICK_MS);
+    setInterval(() => map.fire('threatsdrawn'), LABELS_CHECK_MS);
 
     return layer;
 }

@@ -12,9 +12,10 @@ const THREATS_URL = 'https://neptun.in.ua/api/v1/threats';
 const STREAM_URL = 'wss://neptun.in.ua/api/v1/stream';
 const ALERTS_POLL_MS = 30 * 1000;
 const SNAPSHOT_POLL_MS = 60 * 1000;
+const SNAPSHOT_POLL_NO_STREAM_MS = 15 * 1000;
 const RECONNECT_BASE_MS = 5 * 1000;
 const RECONNECT_MAX_MS = 60 * 1000;
-const HEARTBEAT_TIMEOUT_MS = 120 * 1000;
+const HEARTBEAT_TIMEOUT_MS = 45 * 1000;
 const CONNECT_TIMEOUT_MS = 20 * 1000;
 const WATCHDOG_INTERVAL_MS = 30 * 1000;
 const FETCH_TIMEOUT_MS = 15 * 1000;
@@ -46,6 +47,8 @@ let stream = null;
 let reconnectTimer = null;
 let heartbeatTimer = null;
 let connectTimer = null;
+let snapshotTimer = null;
+let snapshotBusy = false;
 
 function log(message) {
     console.log(`[neptun] ${message}`);
@@ -134,6 +137,8 @@ function resetHeartbeatWatch() {
     if (heartbeatTimer) clearTimeout(heartbeatTimer);
     heartbeatTimer = setTimeout(() => {
         log('stream silent, reconnecting');
+        state.streamConnected = false;
+        runSnapshotPoll();
         connect();
     }, HEARTBEAT_TIMEOUT_MS);
 }
@@ -232,6 +237,7 @@ function connect() {
     ws.addEventListener('close', () => {
         if (stream !== ws) return;
         if (heartbeatTimer) clearTimeout(heartbeatTimer);
+        if (state.streamConnected) runSnapshotPoll();
         state.streamConnected = false;
         log('stream closed');
         scheduleReconnect();
@@ -269,10 +275,11 @@ async function pollSnapshot() {
         const data = await response.json();
         sourceWatch.observe('neptun-threats', () => data);
         if (data && Array.isArray(data.threats)) state.confirmedAt = Date.now();
-        if (state.streamConnected) {
-            if (!snapshotDiffers(data && data.threats)) return;
-            log('reconcile: stream list differs from the source, snapshot applied');
+        if (data && Array.isArray(data.threats) && !snapshotDiffers(data.threats)) {
+            state.snapshotError = null;
+            return;
         }
+        if (state.streamConnected) log('reconcile: stream list differs from the source, snapshot applied');
         const outcome = applySnapshot(data && data.threats);
         if (outcome === 'invalid') {
             state.snapshotError = { status: 0, message: 'unexpected snapshot shape' };
@@ -284,6 +291,20 @@ async function pollSnapshot() {
         state.snapshotError = null;
     } catch (err) {
         state.snapshotError = { status: 0, message: err.message };
+    }
+}
+
+const snapshotInterval = (streamConnected) => (streamConnected ? SNAPSHOT_POLL_MS : SNAPSHOT_POLL_NO_STREAM_MS);
+
+async function runSnapshotPoll() {
+    if (snapshotBusy) return;
+    snapshotBusy = true;
+    clearTimeout(snapshotTimer);
+    try {
+        await pollSnapshot();
+    } finally {
+        snapshotBusy = false;
+        snapshotTimer = setTimeout(runSnapshotPoll, snapshotInterval(state.streamConnected));
     }
 }
 
@@ -333,7 +354,7 @@ function start() {
     connect();
     setInterval(watchdog, WATCHDOG_INTERVAL_MS).unref();
     loop(pollAlerts, ALERTS_POLL_MS);
-    loop(pollSnapshot, SNAPSHOT_POLL_MS);
+    runSnapshotPoll();
 }
 
 function acceptSocket(ws) {
@@ -379,7 +400,7 @@ function getStatusInfo() {
             lastMessageAgeMs: state.lastMessageAt ? now - state.lastMessageAt : null,
             reconnectAttempts: state.reconnectAttempts,
         },
-        threats: { active: threatsById.size, snapshotError: state.snapshotError },
+        threats: { active: threatsById.size, ageMs: getThreatsAgeMs(), snapshotError: state.snapshotError },
         alerts: {
             cacheAgeMs: state.alertsFetchedAt ? now - state.alertsFetchedAt : null,
             counts: state.alertsCounts,

@@ -27,6 +27,7 @@ body {
 }
 
 :root {
+    --map-ground: #b5bbc0;
     --map-chrome-bg: #f6f9fd;
     --map-chrome-border: #c3d1e2;
     --map-chrome-hover: #dfe8f3;
@@ -35,6 +36,7 @@ body {
 
 @media (prefers-color-scheme: dark) {
     :root {
+        --map-ground: #12161a;
         --map-chrome-bg: #1d2836;
         --map-chrome-border: #36485f;
         --map-chrome-hover: #2a3a4f;
@@ -314,7 +316,8 @@ body {
 
 .leaflet-control-zoom-in,
 .leaflet-control-zoom-out {
-    font-size: 20px !important;
+    font: 500 24px/34px 'IBM Plex Sans', system-ui, sans-serif !important;
+    text-indent: 0 !important;
 }
 
 .leaflet-control-zoom a + a {
@@ -633,6 +636,15 @@ body {
     text-shadow: 0 1px 1px rgba(0, 0, 0, 0.15);
     line-height: 1.25;
 
+    font-variant-numeric: tabular-nums;
+}
+
+#statusShort {
+    display: none;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
 
@@ -1169,7 +1181,7 @@ body {
     border: 0;
     background: transparent;
     color: var(--map-chrome-text);
-    font: 400 20px/34px system-ui, sans-serif;
+    font: 400 20px/34px 'IBM Plex Sans', system-ui, sans-serif;
     opacity: 0.6;
     cursor: pointer;
 }
@@ -1857,4 +1869,181 @@ body {
 .kyiv-outside,
 .kyiv-outside .leaflet-interactive {
     cursor: default !important;
+}
+
+@media (max-width: 560px), (max-height: 500px) {
+    #statusBar {
+        pointer-events: auto;
+        cursor: pointer;
+    }
+
+    #statusBar:not(.open) {
+        width: auto;
+        padding: 6px 12px;
+    }
+
+    #statusBar:not(.open) #statusShort {
+        display: block;
+    }
+
+    #statusBar:not(.open) #statusClock,
+    #statusBar:not(.open):not(.noted) #statusAlertCount,
+    #statusBar:not(.open) .status-count-row:first-child {
+        display: none;
+    }
+
+    .region-label {
+        font-size: 10px;
+        opacity: 0.7;
+    }
+
+    .region-label.region-label-small,
+    .region-label.region-label-tiny {
+        font-size: 9px;
+    }
+
+    .weather-chip {
+        font-size: 11px;
+    }
+
+    .kt-threats.tr {
+        top: calc(var(--status-bar-height, 32px) + 18px);
+    }
+
+    .leaflet-control-zoom a + a {
+        margin-top: 6px;
+    }
+
+    .leaflet-left .leaflet-control + .leaflet-control {
+        margin-top: 6px;
+    }
+}
+
+.kt-feedhead > span:last-child::after {
+    content: '';
+    display: inline-block;
+    margin-left: 5px;
+    vertical-align: 2px;
+    border: 3.5px solid transparent;
+    border-top-color: currentColor;
+    border-bottom-width: 0;
+}
+
+.kt-feedhead[aria-expanded='true'] > span:last-child::after {
+    border-top-width: 0;
+    border-bottom: 3.5px solid currentColor;
+}
+
+.raion-label {
+    -webkit-text-stroke: 3px rgba(226, 226, 222, 0.85);
+    paint-order: stroke fill;
+}
+
+.threat-legend {
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+.threat-legend .legend-title::after {
+    content: '';
+    display: inline-block;
+    margin-left: 7px;
+    vertical-align: 2px;
+    border: 4px solid transparent;
+    border-top-color: currentColor;
+    border-bottom-width: 0;
+    opacity: 0.6;
+}
+
+.threat-legend.legend-closed .legend-title {
+    margin-bottom: 0;
+}
+
+.threat-legend.legend-closed .legend-title::after {
+    border-top-width: 0;
+    border-bottom: 4px solid currentColor;
+}
+
+.threat-legend.legend-closed > :not(.legend-title) {
+    display: none;
+}
+
+.place-alert {
+    position: absolute;
+    left: 50%;
+    bottom: 12px;
+    z-index: 900;
+    max-width: 60%;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: var(--map-chrome-bg);
+    color: var(--map-chrome-text);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    font: 600 13px/1.3 'IBM Plex Sans', system-ui, sans-serif;
+    text-align: center;
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+.place-alert.red {
+    box-shadow: 0 0 0 2px #c0392b, 0 1px 6px rgba(0, 0, 0, 0.4);
+}
+
+.place-alert.yellow {
+    box-shadow: 0 0 0 2px #d0a017, 0 1px 6px rgba(0, 0, 0, 0.4);
+}
+
+.place-alert[hidden],
+.alert-list[hidden] {
+    display: none;
+}
+
+.alert-list {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 8px;
+    z-index: 800;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 6px;
+    overflow-y: auto;
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    color: var(--map-chrome-text);
+}
+
+.alert-list h2 {
+    flex: 0 0 100%;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.alert-list button {
+    padding: 5px 10px;
+    border: 0;
+    border-left: 4px solid #c0392b;
+    border-radius: 7px;
+    background: var(--map-chrome-bg);
+    color: inherit;
+    font: 500 12px/1.3 'IBM Plex Sans', system-ui, sans-serif;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    cursor: pointer;
+}
+
+.alert-list button.yellow {
+    border-left-color: #d0a017;
+}
+
+.alert-list small {
+    margin-left: 5px;
+    font-size: 11px;
+    opacity: 0.75;
+}
+
+@media (prefers-color-scheme: dark) {
+    .raion-label {
+        -webkit-text-stroke-color: rgba(32, 36, 41, 0.85);
+    }
 }

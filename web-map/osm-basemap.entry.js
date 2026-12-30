@@ -77,20 +77,40 @@ const MAJOR_PLACES = ['city', 'town'];
 const LABEL_FONT_FAMILY = "'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif";
 const LABEL_FONT_SAMPLE = 'Київ Kyiv';
 
-if (typeof document !== 'undefined' && document.fonts && document.fonts.load) {
-    ['400', '600', '700'].forEach((weight) => document.fonts.load(`${weight} 12px 'IBM Plex Sans'`, LABEL_FONT_SAMPLE).catch(() => {}));
+let fontReady = false;
+const fontLoading =
+    typeof document !== 'undefined' && document.fonts && document.fonts.load
+        ? Promise.all(['400', '600', '700'].map((weight) => document.fonts.load(`${weight} 12px 'IBM Plex Sans'`, LABEL_FONT_SAMPLE).catch(() => {}))).then(() => {
+              fontReady = true;
+          })
+        : Promise.resolve();
+
+function redrawWithFont(layer) {
+    if (fontReady) return layer;
+    fontLoading.then(() => {
+        if (!layer._map) return;
+        layer.clearLayout();
+        layer.rerenderTiles();
+    });
+    return layer;
+}
+
+const plexFont = (font) => (String(font).includes('IBM Plex Sans') ? String(font) : String(font).replace(/sans-serif/g, LABEL_FONT_FAMILY));
+
+function setPlexFont(symbolizer, seen = new Set()) {
+    if (!symbolizer || typeof symbolizer !== 'object' || seen.has(symbolizer)) return;
+    seen.add(symbolizer);
+    const attr = symbolizer.font;
+    if (attr && attr.font) {
+        const original = attr.font;
+        attr.font = typeof original === 'function' ? (zoom, feature) => plexFont(original(zoom, feature)) : plexFont(original);
+    }
+    Object.values(symbolizer).forEach((part) => setPlexFont(part, seen));
 }
 
 function withPlexFont(rules) {
-    rules.forEach((rule) => {
-        const attr = rule.symbolizer && rule.symbolizer.font;
-        if (!attr || !attr.font) return;
-        const original = attr.font;
-        attr.font =
-            typeof original === 'function'
-                ? (zoom, feature) => String(original(zoom, feature)).replace(/sans-serif/g, LABEL_FONT_FAMILY)
-                : String(original).replace(/sans-serif/g, LABEL_FONT_FAMILY);
-    });
+    const seen = new Set();
+    rules.forEach((rule) => setPlexFont(rule.symbolizer, seen));
     return rules;
 }
 
@@ -182,8 +202,26 @@ function kyivCleanRules(all, flavor, lang) {
     return [...places, ...suburbs, ...cityLabelRules(all, flavor, lang).filter((rule) => rule.dataLayer !== 'places')];
 }
 
+const NAME_BELOW_PX = 13;
+
+function namesBelowPoint(rules) {
+    return rules.map((rule) => {
+        if (rule.dataLayer !== 'places' || rule.minzoom !== 9 || !(rule.symbolizer instanceof CenteredTextSymbolizer)) return rule;
+        const inner = rule.symbolizer;
+        const lower = (label) => ({
+            ...label,
+            bboxes: label.bboxes.map((box) => ({ ...box, minY: box.minY + NAME_BELOW_PX, maxY: box.maxY + NAME_BELOW_PX })),
+            draw: (context, extra) => {
+                context.translate(0, NAME_BELOW_PX);
+                label.draw(context, extra);
+            },
+        });
+        return { ...rule, symbolizer: { place: (...args) => (inner.place(...args) || []).map(lower) } };
+    });
+}
+
 function buildLabelRules(flavor, lang, labels, allZooms) {
-    const all = withPlexFont(labelRules(flavor, lang));
+    const all = namesBelowPoint(withPlexFont(labelRules(flavor, lang)));
     if (labels === true) return all;
     if (labels === 'city') return cityLabelRules(all, flavor, lang);
     if (labels === 'kyiv-clean') return kyivCleanRules(all, flavor, lang);
@@ -416,7 +454,7 @@ function createRelief({ url, dark, attribution, maxDataZoom = 10 }) {
     );
 }
 
-function create({ url, dark, lang, attribution, labels = true, boundaries = true, maxDataZoom = 15, bounds, overlay = false, satellite = false, labelsAllZooms = false, part = 'all', pane }) {
+function createLayer({ url, dark, lang, attribution, labels = true, boundaries = true, maxDataZoom = 15, bounds, overlay = false, satellite = false, labelsAllZooms = false, part = 'all', pane }) {
     const base = dark ? DARK : LIGHT;
     const flavor = satellite ? satelliteFlavor(base, dark) : overlay ? overlayFlavor(base) : base;
     return withAttribution(leafletLayer({ devicePixelRatio: TILE_DPR,
@@ -430,5 +468,7 @@ function create({ url, dark, lang, attribution, labels = true, boundaries = true
         bounds,
     }), attribution);
 }
+
+const create = (options) => redrawWithFont(createLayer(options));
 
 window.alertOsmBasemap = { create, createSatellite, createRelief };

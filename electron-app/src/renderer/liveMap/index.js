@@ -18,6 +18,7 @@ import { RAION_BORDERS } from './raionBorders.js';
 import { normalizeOblastName, normalizeRaionName } from './regionNameUtils.js';
 import { createSearchControl } from './mapSearch.js';
 import { createKyivRaionLabels } from './kyivRaionLabels.js';
+import { addMapSummary } from './mapSummary.js';
 import { UKRAINE_OUTLINE } from './ukraineOutline.js';
 import { metersPerPixel } from './outlineOffset.js';
 import { OUTLINE_OFFSETS } from './outlineOffsets.js';
@@ -198,6 +199,7 @@ async function main() {
 
     let kyivModeActive = false;
     let syncKyivAlerts = () => {};
+    let syncMapSummary = () => {};
     let kyivFeedShown = true;
     let syncThreatAttribution = () => {};
     function applyBaseFit() {
@@ -592,6 +594,7 @@ async function main() {
         threatsLayer.setKyivMode(active);
         kyivThreatsLayer.setKyivMode(active);
         syncKyivAlerts();
+        syncMapSummary(active);
         syncThreatSources();
         syncThreatAttribution();
         if (active) map.dragging.disable();
@@ -954,7 +957,10 @@ async function main() {
             requestAnimationFrame(() => kyivThreatsLayer.rebalance());
         }
     };
+    const mapSummary = addMapSummary(map, strings, settings.language === 'English');
+    syncMapSummary = mapSummary.setKyivMode;
     kyivThreatsLayer = startKyivThreatsLayer(map, {
+        onPlacelessChange: mapSummary.setPlaceless,
         language: settings.language,
         viewCenter: KYIV_VIEW_CENTER,
         refitBase: () => {

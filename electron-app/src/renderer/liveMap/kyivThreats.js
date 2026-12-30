@@ -149,7 +149,7 @@ const DICT = {
         warn: { missile: 'Можливий ракетний обстріл', drone: 'Можлива атака дронів', air: 'Можлива повітряна загроза' }, from: 'з ',
         launch: (count, eta, carriers) => [count ? `Пуски до ${count} ракет` : 'Пуски ракет', eta ? `підліт до Києва орієнтовно ${eta}` : '', carriers && carriers.length ? `з бортів ${carriers.join(', ')}` : ''].filter(Boolean).join(' · '),
         st: { confirmed: 'підтверджена', doubtful: 'сумнівна', lost: 'втрачено', warnActive: 'загроза активна', warnPast: 'загроза минула' },
-        src: (n) => `${n} дж.`, none: 'Нових загроз наразі немає', idle: 'Стрічка: за 12 год подій не було', noPlace: 'без чіткої локалізації', head: (n) => `Стрічка: сповіщень ${n} за 12 год`, expand: 'розгорнути ▾', collapse: 'згорнути ▴',
+        src: (n) => `${n} дж.`, none: 'Нових загроз наразі немає', idle: 'Стрічка: за 12 год подій не було', noPlace: 'без чіткої локалізації', head: (n) => `Стрічка: ${n} за 12 год`, expand: 'розгорнути', collapse: 'згорнути',
         missileThreat: 'Загроза ракетного обстрілу', droneThreat: 'Загроза атаки дронів', reserve: 'Дані для Києва тимчасово з резервного джерела',
         legendTitle: 'Легенда', legendEmpty: 'Цілей у Києві наразі немає', legendConfirmed: 'підтверджена ціль', legendEdge: 'летить на Київ, де саме невідомо (на краю кола)', legendLoose: 'летить на Київ, напрямок невідомий (на межі міста)',
         labels: { position: 'Позиція', type: 'Тип', count: 'Кількість', extra: 'Додатково', place: 'Місце останньої фіксації', precision: 'Точність позиції', heading: 'Курс', speed: 'Швидкість', motion: 'Відносно міста', moved: 'Пройдено', eta: 'До міста', raions: 'Райони на шляху', closest: 'Найближче до центру', origin: 'Звідки', altitude: 'Висота', sources: 'Джерел', status: 'Статус', seen: 'Зафіксовано', confirmed: 'Підтверджено', updated: 'Оновлено' },
@@ -175,7 +175,7 @@ const DICT = {
         warn: { missile: 'Possible missile attack', drone: 'Possible drone attack', air: 'Possible air threat' }, from: 'from ',
         launch: (count, eta, carriers) => [count ? `Up to ${count} missiles launched` : 'Missiles launched', eta ? `expected over Kyiv around ${eta}` : '', carriers && carriers.length ? `from ${carriers.map((name) => CARRIERS_EN[name] || translit(name)).join(', ')}` : ''].filter(Boolean).join(' · '),
         st: { confirmed: 'confirmed', doubtful: 'doubtful', lost: 'lost', warnActive: 'threat active', warnPast: 'threat past' },
-        src: (n) => `${n} ${n === 1 ? 'source' : 'sources'}`, none: 'No new threats for now', idle: 'Feed: nothing in the last 12 h', noPlace: 'location not specific', head: (n) => `Feed: ${n} notices in 12 h`, expand: 'expand ▾', collapse: 'collapse ▴',
+        src: (n) => `${n} ${n === 1 ? 'source' : 'sources'}`, none: 'No new threats for now', idle: 'Feed: nothing in the last 12 h', noPlace: 'location not specific', head: (n) => `Feed: ${n} in 12 h`, expand: 'expand', collapse: 'collapse',
         missileThreat: 'Missile attack threat', droneThreat: 'Drone attack threat', reserve: 'Kyiv data temporarily from the backup source',
         legendTitle: 'Legend', legendEmpty: 'No targets in Kyiv right now', legendConfirmed: 'confirmed target', legendEdge: 'heading to Kyiv, exact position unknown (at the circle edge)', legendLoose: 'heading to Kyiv, direction unknown (on the city border)',
         labels: { position: 'Position', type: 'Type', count: 'Count', extra: 'Details', place: 'Last detected place', precision: 'Position accuracy', heading: 'Heading', speed: 'Speed', motion: 'Relative to the city', moved: 'Covered', eta: 'To the city', raions: 'Districts on the way', closest: 'Closest to the centre', origin: 'From', altitude: 'Altitude', sources: 'Sources', status: 'Status', seen: 'Detected', confirmed: 'Confirmed', updated: 'Updated' },
@@ -226,7 +226,12 @@ const lineColorOf = (t) => {
 };
 const isAdvisory = (t) => Boolean(t.advisory) || Boolean(t.areaOnly) || t.positionQuality === 'area' || t.positionQuality === 'none';
 const isConfirmed = (t) => (t.lifecycle === 'confirmed' || Boolean(t.confirmedAt)) && !isAdvisory(t);
-const isNoPlace = (t) => Boolean(t.softAnchor || t.noPlace);
+const CITY_POINT = [50.45003, 30.52414];
+const atCityPoint = (t) => {
+    const last = Array.isArray(t.fixes) && t.fixes.length ? t.fixes[t.fixes.length - 1] : null;
+    return Boolean(last) && Math.abs(last.lat - CITY_POINT[0]) < 0.00015 && Math.abs(last.lon - CITY_POINT[1]) < 0.00015;
+};
+const isNoPlace = (t) => Boolean(t.softAnchor || t.noPlace || atCityPoint(t));
 const isStrategic = (t) => Boolean(t.category && t.category.key === 'strategic_bomber');
 const edgeSide = (t) => {
     const heading = t.motion && t.motion.headingDeg;
@@ -268,7 +273,7 @@ const clipForecast = (points, from, capKm) => {
     return out;
 };
 
-function startKyivThreatsLayer(map, { language = 'Українська', onSourceChange = () => {}, onLegendChange = () => {}, onCountChange = () => {}, viewCenter = KYIV_CENTER, refitBase = () => {} } = {}) {
+function startKyivThreatsLayer(map, { language = 'Українська', onSourceChange = () => {}, onLegendChange = () => {}, onCountChange = () => {}, onPlacelessChange = () => {}, viewCenter = KYIV_CENTER, refitBase = () => {} } = {}) {
     const L = window.L;
     const lang = language === 'English' ? 'en' : 'uk';
     ensureIconDefs();
@@ -699,7 +704,7 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         row('motion', d.motionLabel[m.state] || null);
         row('moved', Number.isFinite(m.displacementKm) && m.displacementKm > 0.2 ? `${Math.round(m.displacementKm * 10) / 10} ${d.km}` : null);
         row('eta', z.insideCity ? d.inside : Number.isFinite(z.etaCityMin) ? `${Math.round(z.etaCityMin)} ${d.min}` : null);
-        row('raions', z.raions && z.raions.length ? z.raions.slice(0, 5).map((r) => `${raionName(r.name)} ${Math.round(r.etaMin)} ${d.min}`).join(' → ') : null);
+        row('raions', z.raions && z.raions.length ? z.raions.slice(0, 5).map((r) => `${raionName(r.name)} ${Math.round(r.etaMin)} ${d.min}`).join(' › ') : null);
         row('closest', Number.isFinite(z.closestApproachKm) && z.closestApproachKm < 30 ? `${z.closestApproachKm} ${d.km}${Number.isFinite(z.closestAtMin) ? ` · ${Math.round(z.closestAtMin)} ${d.min}` : ''}` : null);
         row('origin', t.origin ? (lang === 'uk' ? `з ${t.origin}` : translit(String(t.origin))) : null);
         row('sources', Number.isFinite(t.independentSources) ? String(t.independentSources) : Number.isFinite(t.sourceCount) ? String(t.sourceCount) : null);
@@ -974,7 +979,8 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
     let lastLegend = null;
     const legendHtml = () => {
         if (!state.active || state.source !== 'primary' || state.hidden) return null;
-        const shown = [...markers.values()].map((e) => e.track).filter(Boolean);
+        const view = map.getBounds();
+        const shown = [...markers.values()].filter((e) => e.track && view.contains(e.marker.getLatLng())).map((e) => e.track);
         if (!shown.length) return `<div class="legend-title">${esc(d.legendTitle)}</div><div class="kt-legend-row kt-legend-empty">${esc(d.legendEmpty)}</div>`;
         ensureIconDefs();
         const keys = new Set(shown.filter((t) => !isNoPlace(t)).map(iconKeyOf));
@@ -987,12 +993,14 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         return `<div class="legend-title">${esc(d.legendTitle)}</div>${items}${note}`;
     };
     const publishLegend = () => {
+        onPlacelessChange(state.active && state.source === 'primary' && !state.hidden ? [...markers.values()].filter((e) => e.fixed && !map.getBounds().contains(e.marker.getLatLng())).length : 0);
         const html = legendHtml();
         if (html === lastLegend) return;
         lastLegend = html;
         onLegendChange(html);
     };
 
+    map.on('moveend', publishLegend);
     if (window.alertServerLiveMap.getKyivTracks) window.alertServerLiveMap.getKyivTracks().then(setData).catch(() => setData(null));
     if (window.alertServerLiveMap.onKyivTracksUpdated) window.alertServerLiveMap.onKyivTracksUpdated(setData);
 

@@ -11,6 +11,7 @@
         ? {
               notice: 'Unofficial source: data may be delayed or incomplete. Always follow the official air-raid sirens.',
               about: 'About',
+              creditsShort: '© OpenStreetMap · all sources',
               statusLive: 'Live',
               statusPolling: 'Updating',
               statusStale: 'Data is stale',
@@ -43,6 +44,7 @@
         : {
               notice: 'Неофіційне джерело: дані можуть запізнюватись або бути неповними. Завжди дотримуйтесь офіційних сигналів тривоги.',
               about: 'Про сервіс',
+              creditsShort: '© OpenStreetMap · усі джерела',
               statusLive: 'Наживо',
               statusPolling: 'Оновлення',
               statusStale: 'Дані застаріли',
@@ -97,6 +99,7 @@
     }
 
     syncThemeColor();
+    window.matchMedia('(max-height: 500px)').addEventListener('change', syncThemeColor);
 
     document.getElementById('webNotice').textContent = text.notice;
 
@@ -129,7 +132,8 @@
 
     const bar = document.getElementById('webBar');
     function syncBarHeight() {
-        document.documentElement.style.setProperty('--web-bar-height', `${bar.offsetHeight}px`);
+        const below = parseFloat(getComputedStyle(bar).marginBottom) || 0;
+        document.documentElement.style.setProperty('--web-bar-height', `${bar.offsetHeight + below}px`);
     }
     syncBarHeight();
     if (typeof ResizeObserver === 'function') new ResizeObserver(syncBarHeight).observe(bar);
@@ -207,7 +211,11 @@
 
     web.whenMapReady((api) => {
         const credits = api.map.attributionControl && api.map.attributionControl.getContainer();
-        if (credits) document.getElementById('webCredits').appendChild(credits);
+        const creditsBox = document.getElementById('webCredits');
+        if (credits) creditsBox.appendChild(credits);
+        const creditsToggle = el('button', { type: 'button', id: 'webCreditsShort', 'aria-expanded': 'false', text: text.creditsShort });
+        creditsToggle.addEventListener('click', () => creditsToggle.setAttribute('aria-expanded', String(creditsBox.classList.toggle('open'))));
+        creditsBox.prepend(creditsToggle);
 
         const settings = loadSettings();
         const saved = settings.layers || {};
@@ -252,12 +260,16 @@
     });
 
     const THEME_ORDER = ['auto', 'light', 'dark'];
-    const THEME_ICON = { auto: '\u25D0', light: '\u2600', dark: '\u263E' };
+    const THEME_ICON = {
+        auto: '<circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/>',
+        light: '<circle cx="8" cy="8" r="3"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6 13 13M13 3l-1.4 1.4M4.4 11.6 3 13"/>',
+        dark: '<path d="M13.5 9.6A6 6 0 0 1 6.4 2.5a6 6 0 1 0 7.1 7.1z"/>',
+    };
     const themeLabels = isEnglish
         ? { auto: 'Theme: automatic', light: 'Theme: light', dark: 'Theme: dark' }
         : { auto: 'Тема: автоматична', light: 'Тема: світла', dark: 'Тема: темна' };
     const themeButton = document.getElementById('webTheme');
-    themeButton.textContent = THEME_ICON[web.theme];
+    themeButton.innerHTML = `<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${THEME_ICON[web.theme]}</svg>`;
     themeButton.title = themeLabels[web.theme];
     themeButton.setAttribute('aria-label', themeLabels[web.theme]);
     themeButton.addEventListener('click', () => {

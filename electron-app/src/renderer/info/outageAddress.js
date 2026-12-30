@@ -20,7 +20,7 @@ export function buildAddressSearch(uid, strings, onQueue, onClose) {
     const trail = element('p', 'outage-search-trail');
     const input = element('input', 'ui-input');
     const results = element('div', 'outage-search-results');
-    const close = element('button', 'outage-link', strings.infoAddressClose);
+    const close = element('button', 'ui-button small', strings.infoAddressClose);
     close.type = 'button';
     close.addEventListener('click', onClose);
     input.type = 'text';
@@ -88,7 +88,7 @@ export function buildAddressSearch(uid, strings, onQueue, onClose) {
         chosen = next;
         trail.replaceChildren(
             ...chosen.map((item, index) => {
-                const button = element('button', 'outage-link', item.name);
+                const button = element('button', 'ui-button small', item.name);
                 button.type = 'button';
                 button.title = strings.infoAddressChange;
                 button.addEventListener('click', () => step(chosen.slice(0, index)));

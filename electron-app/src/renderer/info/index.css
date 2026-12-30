@@ -577,11 +577,12 @@ details.info-section summary {
 .outage-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
-    align-items: start;
     gap: 12px;
 }
 
 .outage-card {
+    display: flex;
+    flex-direction: column;
     padding: 14px 16px;
 }
 
@@ -724,6 +725,16 @@ details.info-section summary {
     cursor: pointer;
 }
 
+.outage-link::after {
+    content: '';
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin-left: 5px;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' fill='none' stroke='%23000' stroke-width='1.6'%3E%3Cpath d='M1.5 8.5 8.5 1.5M3 1.5h5.5v5.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
 .outage-add {
     display: flex;
     align-items: center;
@@ -733,15 +744,24 @@ details.info-section summary {
     color: var(--text-strong);
 }
 
+.outage-card > .outage-actions {
+    margin-top: auto;
+    padding-top: 10px;
+}
+
 .outage-actions {
     display: flex;
+    align-items: center;
     justify-content: space-between;
     gap: 12px;
     margin-top: 10px;
 }
 
-.outage-find {
-    margin-top: 10px;
+.outage-choose {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
 }
 
 .outage-search {
@@ -764,23 +784,19 @@ details.info-section summary {
     font-size: 13px;
 }
 
-.outage-search .outage-link {
+.outage-search > .ui-button {
     margin-top: 8px;
 }
 
 .outage-search-trail {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 14px;
+    gap: 6px;
     margin: 0 0 8px;
 }
 
 .outage-search-trail:empty {
     display: none;
-}
-
-.outage-search-trail .outage-link {
-    margin: 0;
 }
 
 .outage-choice {
@@ -800,6 +816,7 @@ details.info-section summary {
 .outage-choice:hover,
 .outage-choice:focus-visible {
     background: var(--card-divider);
+    border-radius: var(--radius-control);
 }
 
 .outage-choice small {
@@ -854,4 +871,116 @@ details.info-section summary {
     font-size: 13px;
     font-weight: 600;
     color: var(--text-strong);
+}
+
+.outage-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+}
+
+.outage-view {
+    margin-left: auto;
+}
+
+.outage-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.outage-row {
+    padding: 0;
+    overflow: hidden;
+}
+
+.outage-row-head {
+    display: grid;
+    grid-template-columns: minmax(150px, 1.1fr) minmax(170px, 1.3fr) minmax(260px, 2fr) 12px;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 10px 16px;
+    border: 0;
+    background: none;
+    color: var(--card-text);
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.outage-row-head:hover,
+.outage-row-head:focus-visible {
+    background: var(--card-divider);
+}
+
+.outage-row-head::after {
+    content: '';
+    justify-self: end;
+    border: 4px solid transparent;
+    border-top-color: var(--card-muted);
+    border-bottom-width: 0;
+}
+
+.outage-row-head[aria-expanded='true']::after {
+    border-top-width: 0;
+    border-bottom: 4px solid var(--card-muted);
+}
+
+.outage-row-head small {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--card-muted);
+}
+
+.outage-row-state.off,
+.outage-row-state.maybe {
+    font-weight: 600;
+}
+
+.outage-row-state.off {
+    color: var(--tint-red-text);
+}
+
+.outage-row-days {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+}
+
+.outage-row-day .outage-bar {
+    height: 10px;
+    margin-top: 3px;
+}
+
+.outage-row-none {
+    font-size: 11.5px;
+    color: var(--card-muted);
+}
+
+.outage-row > .outage-card {
+    padding-top: 12px;
+    border-top: 1px solid var(--card-divider);
+}
+
+.outage-row-state.maybe {
+    color: var(--tint-yellow-text);
+}
+
+.outage-row .outage-head h3 {
+    font-size: 0;
+}
+
+.ui-select.wanted {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.outage-row-head small.wanted {
+    font-weight: 600;
+    color: var(--accent-strong);
 }

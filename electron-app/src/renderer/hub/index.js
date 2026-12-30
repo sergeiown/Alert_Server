@@ -95,7 +95,7 @@ function renderSeasonal() {
     if (scene.key === shownSceneKey) return;
     shownSceneKey = scene.key;
     seasonalLayer.innerHTML = scene.svg;
-    statusGreeting.textContent = `✦ ${strings[scene.captionKey] || ''}`;
+    statusGreeting.textContent = strings[scene.captionKey] || '';
     statusGreeting.style.color = scene.color;
     statusGreeting.hidden = false;
     applyMotionPreference();

@@ -44,7 +44,7 @@ export function buildAuthoritiesTab({ authorities, mine, names }, strings, isEng
         const actions = element('div', 'outage-actions');
         actions.appendChild(link(message.url, strings.infoAuthoritySource));
         if (message.text.length > LONG_TEXT) {
-            const more = element('button', 'outage-link');
+            const more = element('button', 'ui-button small');
             more.type = 'button';
             const show = (whole) => {
                 text.classList.toggle('short', !whole);

@@ -4,6 +4,8 @@
 const CLOCK_TICK_MS = 1000;
 const ALERT_COUNT_REFRESH_MS = window.alertServerLiveMap.regionsRefreshMs || 30000;
 
+const PLAIN_LOCALE = { English: 'en-GB', Ukrainian: 'uk-UA' };
+
 function formatClock(now, language) {
     const locale = language === 'English' ? 'en-US' : 'uk-UA';
     const datePart = now.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
@@ -15,6 +17,13 @@ function startStatusBar(strings, language) {
     const statusBarEl = document.getElementById('statusBar');
     const clockEl = document.getElementById('statusClock');
     const countEl = document.getElementById('statusAlertCount');
+    const shortEl = document.createElement('div');
+    shortEl.id = 'statusShort';
+    statusBarEl.prepend(shortEl);
+    statusBarEl.addEventListener('click', () => {
+        statusBarEl.classList.toggle('open');
+        syncStatusBarHeight();
+    });
 
     let alertCount = 0;
     let threatCount = 0;
@@ -32,6 +41,15 @@ function startStatusBar(strings, language) {
 
     function tickClock() {
         clockEl.textContent = formatClock(new Date(), language);
+        renderShort();
+    }
+
+    function renderShort() {
+        const time = new Date().toLocaleTimeString(PLAIN_LOCALE[language] || 'uk-UA', { hour: '2-digit', minute: '2-digit' });
+        const counts = strings.liveMapStatusShort.replace('{alerts}', kyivAlertCount === null ? alertCount : kyivAlertCount).replace('{threats}', threatCount);
+        const line = `${time} · ${counts}`;
+        if (shortEl.textContent !== line) shortEl.textContent = line;
+        statusBarEl.classList.toggle('noted', threatsNote !== null);
     }
 
     function renderCounts() {
@@ -54,6 +72,7 @@ function startStatusBar(strings, language) {
             countEl.appendChild(row);
         });
         countEl.lastChild.title = threatsHint;
+        renderShort();
         syncStatusBarHeight();
     }
 

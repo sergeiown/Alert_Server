@@ -3,7 +3,7 @@
 
 const CHECK_MS = 15 * 1000;
 const FIRST_ANSWER_MS = 60 * 1000;
-const STALE_AFTER_MS = 5 * 60 * 1000;
+const STALE_AFTER_MS = 3 * 60 * 1000;
 
 function threatsStateAt(confirmedAt, openedAt, now) {
     if (!confirmedAt) return { missing: now - openedAt > FIRST_ANSWER_MS };

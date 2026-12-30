@@ -56,6 +56,17 @@ check('memory falls back to the plain used percent without meminfo', () => {
     assert.strictEqual(issue.data.percent, 95);
 });
 
+check('a lost Neptun stream is only a note while plain requests keep the threats fresh', () => {
+    const status = healthyStatus();
+    status.neptun.stream = { connected: false, lastMessageAgeMs: 10 * 60 * 1000 };
+    status.neptun.threats = { ageMs: 20 * 1000 };
+    assert.deepStrictEqual(evaluate(status, flags).map((i) => [i.code, i.level]), [['neptun-stream', 'info']]);
+    status.neptun.threats.ageMs = 4 * 60 * 1000;
+    const issue = evaluate(status, flags).find((i) => i.code === 'neptun-threats');
+    assert.strictEqual(issue.level, 'warn');
+    assert.strictEqual(issue.data.minutes, 4);
+});
+
 check('the Kyiv reserve is a warning first and critical after 15 minutes', () => {
     const status = healthyStatus();
     status.kyiv = { configured: true, source: 'reserve', reserveForSec: 120, error: 'HTTP 500', sourceStale: false, health: null };

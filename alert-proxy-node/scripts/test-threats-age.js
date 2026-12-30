@@ -49,7 +49,7 @@ global.WebSocket = class {
 };
 
 const neptun = require('../src/neptun');
-const POLL_MS = 60 * 1000;
+const POLL_MS = 15 * 1000;
 const HEARTBEAT_MS = 30 * 1000;
 const minutes = (value) => value * 60 * 1000;
 const ageInMinutes = () => Math.round(neptun.getThreatsAgeMs() / minutes(1));

@@ -4,7 +4,7 @@
 import { CITY_BORDERS } from './cityBorders.js';
 import { shadeFor } from './regionStatus.js';
 import { pulseLayerStyle } from './alertFillPulse.js';
-import { FILL_HIDE_ZOOM } from './zoomTiers.js';
+import { FILL_SOFT_ZOOM } from './zoomTiers.js';
 import {
     subscribe as subscribeAlertedRegions,
     getOblastStartedAt,
@@ -157,7 +157,7 @@ function buildCityGroup(strings, language) {
     });
 
     let zoomMap = null;
-    const fillHidden = () => Boolean(zoomMap) && zoomMap.getZoom() >= FILL_HIDE_ZOOM;
+    const fillHidden = () => Boolean(zoomMap) && zoomMap.getZoom() >= FILL_SOFT_ZOOM;
 
     subscribeAlertedRegions(() => {
         borderPolygons.forEach((entry) => {

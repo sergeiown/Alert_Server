@@ -181,6 +181,13 @@ a {
     cursor: default;
 }
 
+.ui-button.small {
+    height: 26px;
+    padding: 0 12px;
+    font-size: 12px;
+    box-shadow: none;
+}
+
 .ui-button.primary {
     background: var(--accent);
     border-color: var(--accent-strong);

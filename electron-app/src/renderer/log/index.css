@@ -128,7 +128,12 @@ header {
 }
 
 #content::after {
-    content: '\2588';
+    content: '';
+    display: inline-block;
+    width: 0.6em;
+    height: 1em;
+    vertical-align: -0.15em;
+    background: currentColor;
     animation: blink 1.1s steps(1) infinite;
 }
 

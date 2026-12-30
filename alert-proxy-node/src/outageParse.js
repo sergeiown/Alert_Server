@@ -284,10 +284,12 @@ const DTEK_AREAS = {
     18: { name: /Одес|Одещин/i, part: /район|частин|Одес[аіи]/i },
 };
 
+const BLACKOUT = /(?:^|\s)область\s+(?:повністю\s+|майже\s+)?(?:залиш\S+\s+)?без світла|повн\S+\s+знеструмлен|блекаут/i;
+
 function readDtekPost({ text, at }) {
     const sentences = text.split(/[\n.!?‼]+/).map((line) => line.trim()).filter(Boolean);
     const headline = sentences.find((line) => /[а-яіїєґ]{3}/i.test(line)) || '';
-    const active = sentences.filter((line) => /екстрен\S*\s+(?:відключен|вимкнен)/i.test(line) && /діють|діяти|запровадж|застосован|введен|трива/i.test(line) && !/скасов|якщо|під час екстрен|там, де/i.test(line));
+    const active = sentences.filter((line) => BLACKOUT.test(line) || /екстрен\S*\s+(?:відключен|вимкнен)/i.test(line) && /діють|діяти|запровадж|застосован|введен|трива/i.test(line) && !/скасов|якщо|під час екстрен|там, де/i.test(line));
     const over = /скасован|поверта\S+ до графік/i.test(headline) || sentences.some((line) => /(?:діють|працюють) графік\S+ відключ/i.test(line));
     if (!active.length && !over) return [];
     const scope = active.length ? [headline, ...active].join('. ') : headline;

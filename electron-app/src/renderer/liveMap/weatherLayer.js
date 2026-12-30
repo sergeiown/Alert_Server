@@ -3,6 +3,7 @@
 
 import { degrees, weatherSvg } from '../shared/weatherIcon.js';
 import { OBLAST_MIN_ZOOM, RAION_MIN_ZOOM } from './zoomTiers.js';
+import { isCompact, overlap, threatBoxes, visibleLabels } from './crowd.js';
 
 const REFRESH_MS = 10 * 60 * 1000;
 const RETRY_MS = 60 * 1000;
@@ -14,34 +15,37 @@ const STORE = 'alertServer.weatherVisible';
 const GAP_PX = 2;
 const SPARSE_GAP_PX = 12;
 const SHIFTS = [[0, 0], [0, -1], [0, 1], [1, 0], [-1, 0], [1, -1], [-1, -1], [1, 1], [-1, 1], [0, -2], [0, 2]];
+const NEAR_SHIFTS = SHIFTS.slice(0, 5);
 const NAME_HALF_WIDTH_PX = 50;
-const LABELS = '.region-label, .raion-label, .city-label';
+const MAIN_CITIES = [31, 27, 18, 22, 9];
+const COUNTRY_ZOOM_SPAN = 0.75;
+const EVENTS = 'zoomend resize overlayadd overlayremove threatsdrawn labelsarranged';
 
 const reading = (item, size) => `${weatherSvg(item, size)}<span>${degrees(item.temperature)}</span>`;
 const nameHalfHeight = (zoom) => 9 + (zoom - RAION_MIN_ZOOM) * 2;
-const overlap = (a, b, gap) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left) + gap) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) + gap);
 
-function spotsFor(width, height, zoom) {
-    if (zoom < OBLAST_MIN_ZOOM) return [[0, 0]];
-    if (zoom < RAION_MIN_ZOOM) return SHIFTS.map(([x, y]) => [x * width * 0.75, y * (height + GAP_PX)]);
+function spotsFor(width, height, zoom, compact) {
+    if (zoom < OBLAST_MIN_ZOOM && !compact) return [[0, 0]];
+    if (zoom < RAION_MIN_ZOOM) return (compact ? NEAR_SHIFTS : SHIFTS).map(([x, y]) => [x * width * 0.75, y * (height + GAP_PX)]);
     const lift = nameHalfHeight(zoom) + height / 2 + GAP_PX;
     const aside = NAME_HALF_WIDTH_PX + width / 2 + GAP_PX;
     return [[0, -lift], [0, lift], [aside, 0], [-aside, 0]];
 }
 
-function placeAll(boxes, taken, zoom) {
-    const busy = [...taken];
+function placeAll(boxes, taken, zoom, compact = false, threats = []) {
+    const busy = [...taken, ...threats];
     const sparse = zoom < OBLAST_MIN_ZOOM;
     const gap = sparse ? SPARSE_GAP_PX : GAP_PX;
     return boxes.map((box) => {
         let best = null;
-        for (const [dx, dy] of spotsFor(box.right - box.left, box.bottom - box.top, zoom)) {
+        for (const [dx, dy] of spotsFor(box.right - box.left, box.bottom - box.top, zoom, compact)) {
             const moved = { left: box.left + dx, right: box.right + dx, top: box.top + dy, bottom: box.bottom + dy };
             const cost = busy.reduce((sum, other) => sum + overlap(moved, other, gap), 0);
             if (!best || cost < best.cost) best = { cost, dx, dy, moved };
             if (!cost) break;
         }
-        const hidden = sparse && best.cost > 0;
+        const onThreat = threats.some((threat) => overlap(best.moved, threat, 0) > 0);
+        const hidden = onThreat || ((zoom < RAION_MIN_ZOOM || compact) && best.cost > 0);
         if (!hidden) busy.push(best.moved);
         return { ...best, hidden };
     });
@@ -64,7 +68,7 @@ const WeatherLayer = L.LayerGroup.extend({
             map.getPane(PANE).style.pointerEvents = 'none';
         }
         this._map = map;
-        map.on('zoomend overlayadd overlayremove', this._schedulePlacing, this);
+        map.on(EVENTS, this._schedulePlacing, this);
         this._corner.addTo(map);
         this._draw();
         this._load();
@@ -74,7 +78,7 @@ const WeatherLayer = L.LayerGroup.extend({
         clearTimeout(this._timer);
         cancelAnimationFrame(this._frame);
         this._frame = null;
-        map.off('zoomend overlayadd overlayremove', this._schedulePlacing, this);
+        map.off(EVENTS, this._schedulePlacing, this);
         this._corner.remove();
         this.clearLayers();
         this._map = null;
@@ -106,7 +110,9 @@ const WeatherLayer = L.LayerGroup.extend({
         if (this._kyivMode) return;
         items.forEach((item) => {
             const icon = L.divIcon({ className: 'map-label-anchor', html: `<span class="weather-chip">${reading(item, 18)}</span>`, iconSize: [0, 0], iconAnchor: [0, 0] });
-            this.addLayer(L.marker([item.lat, item.lng], { icon, pane: PANE, interactive: false, keyboard: false }));
+            const marker = L.marker([item.lat, item.lng], { icon, pane: PANE, interactive: false, keyboard: false });
+            this.addLayer(marker);
+            marker.getElement().firstChild.dataset.uid = item.uid;
         });
         this._schedulePlacing();
     },
@@ -121,13 +127,22 @@ const WeatherLayer = L.LayerGroup.extend({
 
     _place: function () {
         if (!this._map || this._kyivMode) return;
-        const chips = [...this._map.getPane(PANE).querySelectorAll('.weather-chip')];
-        chips.forEach((chip) => {
+        const compact = isCompact();
+        const wholeCountry = compact && this._map.getZoom() < this._map.getMinZoom() + COUNTRY_ZOOM_SPAN;
+        const rankOf = (chip) => {
+            const place = MAIN_CITIES.indexOf(Number(chip.dataset.uid));
+            return place < 0 ? MAIN_CITIES.length : place;
+        };
+        const all = [...this._map.getPane(PANE).querySelectorAll('.weather-chip')];
+        all.forEach((chip) => {
             chip.style.translate = '';
+            chip.style.visibility = 'hidden';
         });
-        const taken = [...this._map.getPane('markerPane').querySelectorAll(LABELS)].map((label) => label.getBoundingClientRect());
+        const chips = all.filter((chip) => !wholeCountry || MAIN_CITIES.includes(Number(chip.dataset.uid)));
+        if (compact) chips.sort((a, b) => rankOf(a) - rankOf(b));
+        const taken = visibleLabels(this._map).map((label) => label.getBoundingClientRect());
         const boxes = chips.map((chip) => chip.getBoundingClientRect());
-        placeAll(boxes, taken, this._map.getZoom()).forEach(({ dx, dy, hidden }, i) => {
+        placeAll(boxes, taken, this._map.getZoom(), compact, threatBoxes(this._map)).forEach(({ dx, dy, hidden }, i) => {
             chips[i].style.visibility = hidden ? 'hidden' : '';
             chips[i].style.translate = `${Math.round(dx)}px ${Math.round(dy)}px`;
         });

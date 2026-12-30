@@ -13,6 +13,7 @@ const notifyProfile = require('./notifyProfile');
 const { t } = require('../../i18n/i18n');
 
 const FRESH_MS = 15 * 60 * 1000;
+const ETA_GRACE_MS = 5 * 60 * 1000;
 const FORGET_MS = 6 * 60 * 60 * 1000;
 
 const CARRIERS_EN = { 'Ту-160': 'Tu-160', 'Ту-95МС': 'Tu-95MS', 'Ту-22М3': 'Tu-22M3', 'МіГ-31К': 'MiG-31K' };
@@ -45,6 +46,13 @@ function saveSeen() {
 
 function isLaunch(item) {
     return item && item.kind === 'warning' && item.launch && item.state === 'active' && item.id;
+}
+
+function isTimely(item, now) {
+    const eta = Date.parse(item.etaAt);
+    if (Number.isFinite(eta)) return now <= eta + ETA_GRACE_MS;
+    const at = Date.parse(item.launchAt || item.at);
+    return Number.isFinite(at) && now - at <= FRESH_MS;
 }
 
 function titleFor(item, language) {
@@ -92,12 +100,11 @@ function processKyivFeed(feed) {
 
     const enabled = settings.visualNotificationsEnabled && settings.launchNotifyEnabled;
     feed.filter(isLaunch).forEach((item) => {
-        const at = new Date(item.at).getTime();
         const previous = seen.get(item.id);
         const entry = { at: now, eta: item.etaKyiv || (previous && previous.eta) || null, notified: Boolean(previous && previous.notified) };
         if (!previous || previous.eta !== entry.eta) changed = true;
         seen.set(item.id, entry);
-        if (!enabled || !Number.isFinite(at) || now - at > FRESH_MS) return;
+        if (!enabled || !isTimely(item, now)) return;
         if (previous && (previous.eta || !item.etaKyiv)) return;
         entry.notified = true;
         changed = true;

@@ -24,7 +24,7 @@ import {
 } from './alertedRegionsStore.js';
 import { alertPopupHtml } from './alertPopup.js';
 import { RAION_OBLAST } from './raionOblastMap.js';
-import { RAION_MIN_ZOOM, FILL_HIDE_ZOOM } from './zoomTiers.js';
+import { RAION_MIN_ZOOM, FILL_SOFT_ZOOM } from './zoomTiers.js';
 import { RAION_EN_BY_UK } from './raionLabels.js';
 import { oblastDisplayName, raionDisplayName } from './regionNameUtils.js';
 import { pulseLayerStyle, PULSE_TOTAL_MS } from './alertFillPulse.js';
@@ -42,6 +42,7 @@ const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 const RED_SHADES = isDark ? RED_DARK_SHADES : RED_LIGHT_SHADES;
 const YELLOW_SHADES = isDark ? YELLOW_DARK_SHADES : YELLOW_LIGHT_SHADES;
 const ALERTED_FILL_OPACITY = isDark ? 0.32 : 0.26;
+const SOFT_FILL_OPACITY = isDark ? 0.18 : 0.15;
 const NEUTRAL_COLOR = isDark ? '#8f9aa8' : '#6b6350';
 const NEUTRAL_FILL_OPACITY = isDark ? 0.06 : 0.05;
 
@@ -242,8 +243,8 @@ const RegionStatusLayer = L.LayerGroup.extend({
         districtNames
     ) {
         const alerted = Boolean(ownStartedAt);
-        const outlineOnly = !key.startsWith('kyivRaion:') && this._map.getZoom() >= FILL_HIDE_ZOOM;
-        if (outlineOnly && !alerted) return;
+        const close = !key.startsWith('kyivRaion:') && this._map.getZoom() >= FILL_SOFT_ZOOM;
+        if (close && !alerted) return;
         const baseMapBorder = !key.startsWith('kyivRaion:') && this._map.getZoom() < RAION_MIN_ZOOM;
         const color = alerted ? shadeFor(ownStartedAt, now, alertLevel) : NEUTRAL_COLOR;
         const fillColor = alerted && hasBothLevels ? `url(#${DUAL_LEVEL_PATTERN_ID})` : color;
@@ -256,7 +257,7 @@ const RegionStatusLayer = L.LayerGroup.extend({
                 weight: (alerted || forceBorder) && !baseMapBorder ? 1 : 0,
                 opacity: alerted ? ALERTED_BORDER_OPACITY : forceBorder ? (isDark ? 0.6 : 0.35) : 0,
                 fillColor,
-                fillOpacity: outlineOnly ? 0 : alerted ? ALERTED_FILL_OPACITY : NEUTRAL_FILL_OPACITY,
+                fillOpacity: !alerted ? NEUTRAL_FILL_OPACITY : close ? SOFT_FILL_OPACITY : ALERTED_FILL_OPACITY,
             },
             {
                 displayName,

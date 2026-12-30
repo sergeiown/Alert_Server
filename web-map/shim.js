@@ -403,10 +403,10 @@
         },
         minZoom: 3,
         get threatIconScale() {
-            return window.matchMedia('(max-width: 560px)').matches ? 0.75 : 1;
+            return window.matchMedia('(max-width: 560px), (max-height: 500px)').matches ? 0.75 : 1;
         },
         get clusterIconScale() {
-            return window.matchMedia('(max-width: 560px)').matches ? 0.8 : 1;
+            return window.matchMedia('(max-width: 560px), (max-height: 500px)').matches ? 0.7 : 1;
         },
         getStrings () {
             return ready.then(() => {

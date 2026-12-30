@@ -100,7 +100,7 @@ async function main() {
                     document.activeElement.blur();
                     await window.alertServerInfo.setOutagePicks(picks);
                     draw(false, true);
-                })
+                }, () => draw(false, true))
             );
             content.scrollTop = top;
         };

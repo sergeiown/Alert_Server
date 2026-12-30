@@ -40,6 +40,8 @@ assert.deepStrictEqual(areas('‼️Київ: в частині Подільсь
 assert.deepStrictEqual(areas('💡Дніпропетровщина: енергетикам вдалося стабілізувати ситуацію\n\nДіють графіки відключень.\n‼️В Павлограді тривають екстрені відключення.'), ['9 part']);
 assert.deepStrictEqual(areas('💡Київ: повертаємось до графіків, екстрені відключення скасовано'), ['31 over']);
 assert.deepStrictEqual(areas('Київ: що робити, якщо довго немає світла\n\nПеревірте, чи є за вашою адресою екстрене або аварійне відключення.'), []);
+assert.deepStrictEqual(areas('‼️Дніпропетровщина: через масштабну атаку на енергосистему України сталася аварія. З ночі область без світла.\n\nТам, де це можливо, будуть задіяні резервні схеми заживлення.'), ['9 full']);
+assert.deepStrictEqual(areas('‼️Одещина: фіксуються відключення світла під час повітряної тривоги\n\nБез світла частина Одеського району.'), []);
 const kyivEmergency = dtekPost('Київ: діють екстрені відключення', 20);
 assert.strictEqual(parse.dtekEmergencyAt(kyivEmergency, 31, NOW).partial, false);
 assert.strictEqual(parse.dtekEmergencyAt(kyivEmergency, 31, NOW + 10 * HOUR).partial, true);

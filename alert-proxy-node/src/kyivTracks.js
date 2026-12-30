@@ -129,7 +129,7 @@ function cleanTrack(t) {
 
 const cleanWarning = (w) => pick(w, ['type', 'origin', 'firstAt', 'lastAt', 'sourceCount', 'circle']);
 
-const FEED_KEYS = ['id', 'at', 'kind', 'state', 'noPlace', 'sources', 'ref', 'category', 'count', 'place', 'motion', 'side', 'etaMin', 'warnType', 'weapon', 'origin', 'launch', 'launchCount', 'etaKyiv', 'carriers'];
+const FEED_KEYS = ['id', 'at', 'kind', 'state', 'noPlace', 'sources', 'ref', 'category', 'count', 'place', 'motion', 'side', 'etaMin', 'warnType', 'weapon', 'origin', 'launch', 'launchCount', 'etaKyiv', 'etaAt', 'launchAt', 'carriers'];
 const cleanFeedItem = (item) => pick(item, FEED_KEYS);
 
 async function getJson(pathname) {
