@@ -3,8 +3,10 @@
 
 import { degrees, skyOf, weatherSvg } from '../shared/weatherIcon.js';
 import { normalizeOblastName, oblastDisplayName } from '../liveMap/regionNameUtils.js';
+import { buildViewSwitch, readView } from './viewSwitch.js';
 
 const STALE_MS = 90 * 60 * 1000;
+const VIEW_KEY = 'alertServer.weatherView';
 const LEVEL_NAMES = { 2: 'yellow', 3: 'orange', 4: 'red' };
 const KNOWN_TYPES = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13]);
 
@@ -75,21 +77,46 @@ export function buildWeatherTab({ weather, regions, oblasts, names }, strings, i
         const block = section(strings.infoWeatherNow);
         if (!conditions.length) block.appendChild(element('p', 'info-note limited', weather.waiting ? strings.trendsLoading : strings.infoWeatherUnavailable));
         else {
-            const grid = element('div', 'weather-grid');
-            conditions.forEach(([region, c]) => {
+            const titleOf = (tag, region, c) => {
+                const place = isEnglish ? c.placeEn : c.place;
+                const title = element(tag, '', region.name);
+                if (!region.name.endsWith(place) && !region.name.startsWith(`${place} `)) title.appendChild(element('small', '', place));
+                return title;
+            };
+            const rangeOf = (day) => strings.infoRange.replace('{min}', degrees(day.min)).replace('{max}', degrees(day.max));
+            const windOf = (c) => strings.infoWind.replace('{wind}', Math.round(c.now.wind)).replace('{gusts}', Math.round(c.now.gusts ?? c.now.wind));
+            const feelsOf = (c) => strings.infoFeels.replace('{t}', degrees(c.now.feels));
+
+            const buildRow = ([region, c]) => {
+                const row = element('article', 'weather-row ui-card');
+                row.appendChild(titleOf('strong', region, c));
+                const current = element('span', 'weather-row-now');
+                current.innerHTML = weatherSvg(c.now, 28);
+                current.appendChild(element('span', '', degrees(c.now.temperature)));
+                row.appendChild(current);
+                const about = element('span', '', strings[skyOf(c.now.code)[1]]);
+                about.appendChild(element('small', '', feelsOf(c)));
+                if (c.now.wind !== null) about.appendChild(element('small', '', windOf(c)));
+                row.appendChild(about);
+                [[strings.infoDayToday, c.today], [strings.infoDayTomorrow, c.tomorrow]].forEach(([label, day]) => {
+                    const cell = element('span', 'weather-row-day');
+                    cell.append(element('small', '', label), rangeOf(day), element('small', '', strings[skyOf(day.code)[1]]));
+                    row.appendChild(cell);
+                });
+                return row;
+            };
+
+            const buildCard = ([region, c]) => {
                 const [, skyKey] = skyOf(c.now.code);
                 const line = (label, day) => {
                     const row = element('div', 'weather-day');
                     row.appendChild(element('span', '', label));
                     row.appendChild(element('span', 'weather-sky', strings[skyOf(day.code)[1]]));
-                    row.appendChild(element('span', 'weather-range', strings.infoRange.replace('{min}', degrees(day.min)).replace('{max}', degrees(day.max))));
+                    row.appendChild(element('span', 'weather-range', rangeOf(day)));
                     return row;
                 };
                 const card = element('article', 'weather-card ui-card');
-                const place = isEnglish ? c.placeEn : c.place;
-                const title = element('h3', '', region.name);
-                if (!region.name.endsWith(place) && !region.name.startsWith(`${place} `)) title.appendChild(element('small', '', place));
-                card.appendChild(title);
+                card.appendChild(titleOf('h3', region, c));
                 const nowRow = element('div', 'weather-now');
                 const picture = element('span', 'weather-icon');
                 picture.innerHTML = weatherSvg(c.now, 52);
@@ -97,15 +124,25 @@ export function buildWeatherTab({ weather, regions, oblasts, names }, strings, i
                 nowRow.appendChild(element('span', 'weather-temperature', degrees(c.now.temperature)));
                 const about = element('span', 'weather-about');
                 about.appendChild(element('span', '', strings[skyKey]));
-                about.appendChild(element('small', '', strings.infoFeels.replace('{t}', degrees(c.now.feels))));
-                if (c.now.wind !== null) about.appendChild(element('small', '', strings.infoWind.replace('{wind}', Math.round(c.now.wind)).replace('{gusts}', Math.round(c.now.gusts ?? c.now.wind))));
+                about.appendChild(element('small', '', feelsOf(c)));
+                if (c.now.wind !== null) about.appendChild(element('small', '', windOf(c)));
                 nowRow.appendChild(about);
                 card.appendChild(nowRow);
                 card.appendChild(line(strings.infoDayToday, c.today));
                 card.appendChild(line(strings.infoDayTomorrow, c.tomorrow));
-                grid.appendChild(card);
-            });
-            block.appendChild(grid);
+                return card;
+            };
+
+            const places = element('div');
+            const show = (view) => {
+                places.className = view === 'list' ? 'weather-rows' : 'weather-grid';
+                places.replaceChildren(...conditions.map(view === 'list' ? buildRow : buildCard));
+            };
+            const top = element('div', 'weather-top');
+            top.append(block.firstChild, buildViewSwitch(VIEW_KEY, strings, show));
+            block.appendChild(top);
+            show(readView(VIEW_KEY));
+            block.appendChild(places);
         }
         root.appendChild(block);
     }

@@ -605,14 +605,25 @@ footer {
 
 :is(#general-settings, #sound-settings, #notifications-settings) .settings-group:not(.collapsible) {
     align-items: stretch;
-    gap: 6px;
+    gap: 0;
 }
 
 :is(#general-settings, #sound-settings, #notifications-settings) .settings-group:not(.collapsible) label {
-    min-height: 42px;
+    min-height: 52px;
+    box-sizing: border-box;
+    padding: 8px 0;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 240px 44px;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
+    column-gap: 20px;
+}
+
+:is(#general-settings, #sound-settings, #notifications-settings) .settings-group:not(.collapsible) :is(label, .sound-test) + label {
+    border-top: 1px solid var(--card-divider);
+}
+
+:is(#general-settings, #sound-settings, #notifications-settings) .settings-group:not(.collapsible) label.volume-row {
+    grid-template-columns: minmax(0, 1fr) 190px 38px;
     column-gap: 12px;
 }
 
@@ -629,7 +640,7 @@ footer {
 
 :is(#general-settings, #sound-settings, #notifications-settings) .settings-group:not(.collapsible) label > input.num {
     grid-column: 2;
-    justify-self: start;
+    justify-self: end;
     width: 96px;
 }
 
@@ -647,7 +658,7 @@ footer {
 :is(#general-settings, #sound-settings, #notifications-settings) .settings-group:not(.collapsible) label.check > input {
     grid-column: 2;
     grid-row: 1;
-    justify-self: start;
+    justify-self: end;
     margin: 0;
 }
 
@@ -657,9 +668,8 @@ footer {
 }
 
 :is(#general-settings, #sound-settings, #notifications-settings) .settings-group:not(.collapsible) #alertSoundTest {
-    margin-top: 8px;
-    align-self: flex-start;
-    margin-left: calc(100% - 296px);
+    align-self: flex-end;
+    margin: 2px 0 12px;
 }
 
 :is(#general-settings, #sound-settings, #notifications-settings) .settings-group:not(.collapsible) .opt-text {
@@ -679,11 +689,17 @@ footer {
     grid-row: 1;
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 12px;
 }
 
 :is(#general-settings, #sound-settings, #notifications-settings) .settings-group:not(.collapsible) .opt-control input {
     margin: 0;
+}
+
+:is(#general-settings, #sound-settings, #notifications-settings) .settings-group:not(.collapsible) .opt-control input[type='checkbox'] {
+    order: 1;
+    margin-left: 6px;
 }
 
 :is(#general-settings, #sound-settings, #notifications-settings) .settings-group:not(.collapsible) .opt-control input.num {
@@ -699,12 +715,137 @@ footer {
 }
 
 .group-heading {
-    margin: 6px 0 -4px;
-    padding-top: 14px;
+    margin: 8px 0 2px;
+    padding-top: 16px;
     border-top: 1px solid var(--card-border, rgba(0, 0, 0, 0.1));
     font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--card-muted);
+}
+
+.toast-demo {
+    --demo-frame: #5b6b7d;
+    --demo-desk: #a9c2de;
+    --demo-window: #dfe8f2;
+    --demo-window-bar: #c3d2e2;
+    --demo-taskbar: #eef3f8;
+    --demo-mark: #7d8fa3;
+    --demo-card: #ffffff;
+    --demo-text: #a4afbb;
+    --demo-title: #2f4257;
+    flex: none;
+}
+
+.demo-frame {
+    fill: var(--demo-frame);
+}
+
+.demo-desk {
+    fill: var(--demo-desk);
+}
+
+.demo-window {
+    fill: var(--demo-window);
+}
+
+.demo-window-bar {
+    fill: var(--demo-window-bar);
+}
+
+.demo-taskbar {
+    fill: var(--demo-taskbar);
+}
+
+.demo-start {
+    fill: var(--accent);
+}
+
+.demo-app {
+    fill: var(--demo-mark);
+    opacity: 0.6;
+}
+
+.demo-clock,
+.demo-toast-title,
+.demo-toast-text {
+    fill: none;
+    stroke: var(--demo-mark);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+}
+
+.demo-toast-card {
+    fill: var(--demo-card);
+    stroke: rgba(0, 0, 0, 0.18);
+    stroke-width: 0.6;
+}
+
+.demo-toast-icon {
+    fill: #c0392b;
+}
+
+.demo-toast-title {
+    stroke: var(--demo-title);
+    stroke-width: 2.2;
+}
+
+.demo-toast-text {
+    stroke: var(--demo-text);
+}
+
+input:not(:checked) + .toast-demo {
+    opacity: 0.55;
+}
+
+.demo-toast {
+    animation: toast-demo 8s infinite;
+}
+
+input:not(:checked) + .toast-demo .demo-toast {
+    display: none;
+}
+
+@keyframes toast-demo {
+    0%,
+    6% {
+        transform: translateX(62px);
+        animation-timing-function: cubic-bezier(0.15, 0.85, 0.3, 1);
+    }
+
+    12%,
+    82% {
+        transform: none;
+        animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+    }
+
+    88%,
+    100% {
+        transform: translateX(62px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .demo-toast {
+        animation: none;
+    }
+}
+
+@media (prefers-color-scheme: dark) {
+    .toast-demo {
+        --demo-frame: #0d141c;
+        --demo-desk: #33506f;
+        --demo-window: #4a6480;
+        --demo-window-bar: #5b7896;
+        --demo-taskbar: #1b2633;
+        --demo-mark: #93a7bc;
+        --demo-card: #2b3643;
+        --demo-text: #8b9aab;
+        --demo-title: #e8eef5;
+    }
+}
+
+:is(#general-settings, #sound-settings, #notifications-settings) .settings-group:not(.collapsible) label.volume-row > input[type='range'] {
+    width: 190px;
 }

@@ -881,8 +881,55 @@ details.info-section summary {
     gap: 10px 16px;
 }
 
-.outage-view {
+.view-switch {
     margin-left: auto;
+}
+
+.weather-top {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 10px;
+}
+
+.weather-top h2 {
+    margin: 0;
+}
+
+.weather-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.weather-row {
+    display: grid;
+    grid-template-columns: minmax(150px, 1.3fr) 106px minmax(150px, 1.3fr) minmax(120px, 1fr) minmax(120px, 1fr);
+    align-items: center;
+    gap: 14px;
+    padding: 9px 16px;
+    font-size: 13px;
+    color: var(--card-text);
+}
+
+.weather-row small {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--card-muted);
+}
+
+.weather-row-now {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 19px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.weather-row-day {
+    font-variant-numeric: tabular-nums;
 }
 
 .outage-rows {

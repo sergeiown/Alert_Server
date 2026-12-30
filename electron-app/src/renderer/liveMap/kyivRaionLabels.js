@@ -3,7 +3,7 @@
 
 import { KYIV_RAION_BORDERS } from './kyivRaionBorders.js';
 import { transliterate } from './transliterate.js';
-import { isCompact } from './crowd.js';
+import { createKyivPlaces } from './kyivPlaces.js';
 
 function ringCentroid(ring) {
     let area = 0;
@@ -25,7 +25,16 @@ function ringCentroid(ring) {
 
 const SHORT_BELOW_ZOOM = 11.3;
 const BIG_FROM_ZOOM = 12;
-const COMPACT_FROM_ZOOM = 9.6;
+const SHOWN_FROM_ZOOM = 9.6;
+const NAME_BELOW_PX = 13;
+const TOWNS = [
+    { lat: 50.4501, lng: 30.5234, uk: 'Київ', en: 'Kyiv', size: 17 },
+    { lat: 50.4886, lng: 30.3297, uk: 'Коцюбинське', en: 'Kotsiubynske', size: 12 },
+    { lat: 50.5848, lng: 30.4894, uk: 'Вишгород', en: 'Vyshhorod', size: 12 },
+    { lat: 50.3892, lng: 30.3705, uk: 'Вишневе', en: 'Vyshneve', size: 12 },
+    { lat: 50.3403, lng: 30.4255, uk: 'Чабани', en: 'Chabany', size: 12 },
+    { lat: 50.5111, lng: 30.79, uk: 'Бровари', en: 'Brovary', size: 12 },
+];
 
 function createKyivRaionLabels(isEnglish) {
     const items = Object.entries(KYIV_RAION_BORDERS).map(([name, ring]) => ({
@@ -52,6 +61,7 @@ function createKyivRaionLabels(isEnglish) {
                 return el;
             });
 
+            this._places = createKyivPlaces(isEnglish, this._inner);
             map.on('zoomstart', this._hide, this);
             map.on('zoomend viewreset resize moveend', this._place, this);
             this._place();
@@ -72,7 +82,7 @@ function createKyivRaionLabels(isEnglish) {
         },
 
         _place() {
-            const shown = !isCompact() || this._map.getZoom() >= COMPACT_FROM_ZOOM;
+            const shown = this._map.getZoom() >= SHOWN_FROM_ZOOM;
             this._container.style.display = shown ? '' : 'none';
             if (!shown) return;
             items.forEach((item, index) => L.DomUtil.setPosition(this._elements[index], this._map.latLngToLayerPoint(item.latlng)));
@@ -83,7 +93,13 @@ function createKyivRaionLabels(isEnglish) {
         },
 
         _resolveOverlaps() {
-            const kept = [];
+            const origin = this._map.getContainer().getBoundingClientRect();
+            const kept = TOWNS.map((town) => {
+                const point = this._map.latLngToContainerPoint([town.lat, town.lng]);
+                const half = ((isEnglish ? town.en : town.uk).length * town.size * 0.6) / 2;
+                const middle = origin.top + point.y + NAME_BELOW_PX;
+                return { left: origin.left + point.x - half, right: origin.left + point.x + half, top: middle - town.size / 2, bottom: middle + town.size / 2 };
+            });
             const clash = (box) => kept.some((k) => box.left < k.right + 3 && box.right > k.left - 3 && box.top < k.bottom + 2 && box.bottom > k.top - 2);
             this._elements.forEach((el) => {
                 const text = el.firstElementChild;
@@ -113,6 +129,7 @@ function createKyivRaionLabels(isEnglish) {
                 text.style.marginLeft = '';
                 el.style.visibility = 'hidden';
             });
+            this._places.show(this._map, kept);
         },
     });
 

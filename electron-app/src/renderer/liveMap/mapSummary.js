@@ -9,7 +9,8 @@ import { subscribe } from './alertedRegionsStore.js';
 import { FILL_SOFT_ZOOM } from './zoomTiers.js';
 
 const BASE_ZOOM_SPAN = 0.3;
-const MIN_LIST_HEIGHT_PX = 90;
+const MIN_LIST_HEIGHT_PX = 60;
+const EXCEPTIONS_MAX = 6;
 const LIST_GAP_PX = 14;
 const SOUTH_EDGE = [44.35, 34];
 
@@ -49,7 +50,21 @@ function alertsByOblast({ oblasts, raions }) {
         entry.raions += 1;
         note(entry, region);
     });
+    groups.forEach((entry) => {
+        if (!entry.whole && entry.raions >= RAION_TOTALS.get(entry.name)) entry.whole = true;
+    });
     return [...groups.values()].sort((a, b) => b.red - a.red || b.startedAt - a.startedAt);
+}
+
+const RAION_TOTALS = Object.values(RAION_OBLAST).reduce((totals, oblast) => totals.set(oblast, (totals.get(oblast) || 0) + 1), new Map());
+
+function calmPlaces(groups) {
+    const alerted = new Map(groups.map((entry) => [entry.name, entry]));
+    const calm = Object.keys(OBLAST_BORDERS)
+        .filter((name) => !(alerted.has(name) && alerted.get(name).whole))
+        .map((name) => ({ name, partial: alerted.has(name) }))
+        .sort((a, b) => a.partial - b.partial || a.name.localeCompare(b.name, 'uk'));
+    return calm.length <= EXCEPTIONS_MAX ? calm : null;
 }
 
 function alertAt(point, { oblasts, raions }) {
@@ -100,23 +115,29 @@ function addMapSummary(map, strings, isEnglish) {
         list.hidden = kyivMode || !atBase || size.x > 560 || room < MIN_LIST_HEIGHT_PX || !groups.length;
         if (list.hidden) return;
         list.style.top = `${top}px`;
-        const key = JSON.stringify(groups);
+        const key = `${room}${JSON.stringify(groups)}`;
         if (key === shownList) return;
         shownList = key;
+        const calm = calmPlaces(groups);
+        const items = calm
+            ? calm.map((entry) => ({ name: entry.name, tone: entry.partial ? 'yellow' : 'calm', note: entry.partial ? strings.liveMapAlertPartly : '' }))
+            : groups.map((entry) => ({ name: entry.name, tone: entry.red ? 'red' : 'yellow', note: entry.whole ? '' : strings.liveMapAlertRaions.replace('{count}', entry.raions), brief: entry.whole ? '' : String(entry.raions) }));
         const title = document.createElement('h2');
-        title.textContent = strings.liveMapAlertList;
+        title.textContent = !calm ? strings.liveMapAlertList : calm.length ? strings.liveMapAlertAlmostAll : strings.liveMapAlertAll;
+        list.classList.remove('tight');
         list.replaceChildren(
             title,
-            ...groups.map((entry) => {
+            ...items.map((entry) => {
                 const button = document.createElement('button');
                 button.type = 'button';
-                button.className = entry.red ? 'red' : 'yellow';
+                button.className = entry.tone;
                 button.textContent = oblastDisplayName(entry.name, isEnglish).replace(/ (область|Region)$/, '');
-                if (!entry.whole) {
+                if (entry.note) {
                     const part = document.createElement('small');
-                    part.textContent = strings.liveMapAlertRaions.replace('{count}', entry.raions);
+                    part.textContent = entry.note;
                     button.appendChild(part);
                 }
+                if (entry.brief) button.dataset.brief = entry.brief;
                 button.addEventListener('click', () => {
                     const border = OBLAST_BORDERS[entry.name];
                     if (border) map.fitBounds(L.latLngBounds(ringsOf(border).flat()), { animate: true, padding: [20, 20] });
@@ -124,6 +145,8 @@ function addMapSummary(map, strings, isEnglish) {
                 return button;
             })
         );
+        list.classList.toggle('tight', list.scrollHeight > list.clientHeight + 1);
+        list.classList.toggle('more', list.scrollHeight > list.clientHeight + 1);
     };
 
     const show = () => {
@@ -149,4 +172,4 @@ function addMapSummary(map, strings, isEnglish) {
     };
 }
 
-export { addMapSummary, alertsByOblast, alertAt, insideRing };
+export { addMapSummary, alertsByOblast, calmPlaces, alertAt, insideRing };

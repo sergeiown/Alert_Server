@@ -1,12 +1,14 @@
 // Copyright (c) 2024-2027 Serhii I. Myshko
 // Licensed under the MIT License. See LICENSE for details.
 
-const COMPACT = '(max-width: 560px), (max-height: 500px)';
+const PHONE = '(max-width: 560px), (max-height: 500px)';
+const COMPACT = '(max-width: 960px), (max-height: 640px)';
 const LABEL_GAP_PX = 3;
 const THREAT_INSET = 0.12;
 const LABELS = '.region-label, .raion-label, .city-label';
 const THREAT_ICONS = '.threat-icon-wrapper svg, .threat-cluster-badge';
 
+const isPhone = () => window.matchMedia(PHONE).matches;
 const isCompact = () => window.matchMedia(COMPACT).matches;
 
 const overlap = (a, b, gap) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left) + gap) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) + gap);
@@ -53,7 +55,7 @@ function arrangeLabels(map, isAlerted) {
         label.style.translate = '';
         label.style.visibility = '';
     });
-    if (!isCompact()) return;
+    const small = isCompact();
     const boxes = labels.map((label) => {
         const { left, right, top, bottom } = label.getBoundingClientRect();
         const town = !label.classList.contains('region-label');
@@ -61,9 +63,9 @@ function arrangeLabels(map, isAlerted) {
         return { left, right, top, bottom, rank, fixed: town };
     });
     fitLabels(boxes, threatBoxes(map)).forEach((dy, index) => {
-        labels[index].style.visibility = dy === null ? 'hidden' : '';
+        labels[index].style.visibility = small && dy === null ? 'hidden' : '';
         labels[index].style.translate = dy ? `0 ${Math.round(dy)}px` : '';
     });
 }
 
-export { isCompact, overlap, threatBoxes, visibleLabels, arrangeLabels, fitLabels };
+export { COMPACT, isPhone, isCompact, overlap, threatBoxes, visibleLabels, arrangeLabels, fitLabels };

@@ -14,7 +14,7 @@ global.setInterval = () => 0;
 const region = (name, alertLevel, startedAt) => ({ name, alertLevel, startedAt });
 
 (async () => {
-    const { alertsByOblast, alertAt } = await load('mapSummary.js');
+    const { alertsByOblast, alertAt, calmPlaces } = await load('mapSummary.js');
     const alerts = {
         oblasts: [region('Луганська область', 'red', '2022-04-04T16:45:39Z'), region('м. Київ', 'yellow', '2026-12-30T08:00:00Z')],
         raions: [region('Дніпровський район', 'yellow', '2026-12-30T09:00:00Z'), region('Синельниківський район', 'red', '2026-12-30T07:00:00Z')],
@@ -26,6 +26,18 @@ const region = (name, alertLevel, startedAt) => ({ name, alertLevel, startedAt }
         ['Київ', true, 0, false],
     ]);
     console.log('PASS: alerts are grouped by oblast, red first, then the newest');
+
+    const { OBLAST_BORDERS } = await load('oblastBorders.js');
+    const { RAION_OBLAST } = await load('raionOblastMap.js');
+    const every = Object.keys(OBLAST_BORDERS);
+    const whole = (names) => alertsByOblast({ oblasts: names.map((name) => region(name, 'red', '2026-12-30T08:00:00Z')), raions: [] });
+    assert.strictEqual(calmPlaces(groups), null);
+    assert.deepStrictEqual(calmPlaces(whole(every)), []);
+    assert.deepStrictEqual(calmPlaces(whole(every.filter((name) => name !== 'Львівська'))), [{ name: 'Львівська', partial: false }]);
+    const raions = Object.keys(RAION_OBLAST).filter((name) => RAION_OBLAST[name] === 'Сумська').map((name) => region(`${name} район`, 'yellow', '2026-12-30T08:00:00Z'));
+    assert.strictEqual(alertsByOblast({ oblasts: [], raions })[0].whole, true);
+    assert.strictEqual(alertsByOblast({ oblasts: [], raions: raions.slice(1) })[0].whole, false);
+    console.log('PASS: with an alert almost everywhere the list names the calm places');
 
     assert.deepStrictEqual(alertAt([48.35, 35.0], alerts), { kind: 'raion', name: 'Дніпровський', level: 'yellow' });
     assert.strictEqual(alertAt([49.84, 24.03], alerts), null);

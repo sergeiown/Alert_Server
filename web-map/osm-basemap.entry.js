@@ -148,8 +148,7 @@ function cityLabelRules(all, flavor, lang) {
     const labelProps = ['name:' + lang, 'name'];
     const darkMap = parseInt(String(flavor.background).slice(1, 3), 16) < 100;
     const fill = darkMap ? '#e6e9eb' : '#23282c';
-    const stroke = darkMap ? '#0c0f12' : '#eef0f0';
-    const landmarkSymbolizer = new CenteredTextSymbolizer({ labelProps, fill, stroke, width: 2, fontFamily: LABEL_FONT_FAMILY, fontSize: 12, fontWeight: 600 });
+    const landmarkSymbolizer = new CenteredTextSymbolizer({ labelProps, fill, fontFamily: LABEL_FONT_FAMILY, fontSize: 11.5, fontWeight: 400, lineHeight: 1.25 });
     const squares = [
         { dataLayer: 'roads', minzoom: 14, filter: (zoom, feature) => SQUARE_NAME.test(String(feature.props['name:' + lang] || feature.props.name || '')), symbolizer: landmarkSymbolizer },
     ];
@@ -199,7 +198,11 @@ function kyivCleanRules(all, flavor, lang) {
             symbolizer: new CenteredTextSymbolizer({ labelProps: ['name:' + lang, 'name'], fill: darkMap ? '#e6e9eb' : '#1f2428', fontFamily: LABEL_FONT_FAMILY, fontSize: 12, fontWeight: 400, lineHeight: 1.5 }),
         },
     ];
-    return [...places, ...suburbs, ...cityLabelRules(all, flavor, lang).filter((rule) => rule.dataLayer !== 'places')];
+    const ownBridge = /^(Північний міст|Подільський мостовий перехід|міст Метро|міст Патона|Дарницький залізнично|Південний міст|Рибальський залізничний міст|Гаванський міст|Парковий міст|Венеційський міст)/;
+    const rest = cityLabelRules(all, flavor, lang)
+        .filter((rule) => rule.dataLayer !== 'places')
+        .map((rule) => (rule.dataLayer === 'roads' ? { ...rule, filter: (zoom, feature) => !ownBridge.test(String(feature.props['name:uk'] || feature.props.name || '')) && (!rule.filter || rule.filter(zoom, feature)) } : rule));
+    return [...places, ...suburbs, ...rest];
 }
 
 const NAME_BELOW_PX = 13;
@@ -220,8 +223,24 @@ function namesBelowPoint(rules) {
     });
 }
 
+const APOSTROPHES = /[\u02BC\u02B9\u00B4`']/g;
+
+function withPlainApostrophes(rules) {
+    return rules.map((rule) => ({
+        ...rule,
+        filter: (zoom, feature) => {
+            ['name', 'name:uk'].forEach((key) => {
+                const name = feature.props[key];
+                if (typeof name === 'string' && APOSTROPHES.test(name)) feature.props[key] = name.replace(APOSTROPHES, '\u2019');
+                APOSTROPHES.lastIndex = 0;
+            });
+            return !rule.filter || rule.filter(zoom, feature);
+        },
+    }));
+}
+
 function buildLabelRules(flavor, lang, labels, allZooms) {
-    const all = namesBelowPoint(withPlexFont(labelRules(flavor, lang)));
+    const all = withPlainApostrophes(namesBelowPoint(withPlexFont(labelRules(flavor, lang))));
     if (labels === true) return all;
     if (labels === 'city') return cityLabelRules(all, flavor, lang);
     if (labels === 'kyiv-clean') return kyivCleanRules(all, flavor, lang);

@@ -5,6 +5,7 @@ import { ensureIconDefs, themeName } from './kyivThreats.js';
 import { normalizeOblastName, oblastDisplayName } from './regionNameUtils.js';
 import { transliterate } from './transliterate.js';
 import { RAION_MIN_ZOOM } from './zoomTiers.js';
+import { COMPACT, isCompact } from './crowd.js';
 import { KYIV_RAION_BORDERS } from './kyivRaionBorders.js';
 import { clockNow } from './clock.js';
 
@@ -362,14 +363,23 @@ const APPROX_SWATCH_HTML =
     `<span class="legend-swatch"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="${UNCERTAINTY_CIRCLE_COLOR}" ` +
     'stroke-width="1.5" stroke-opacity="0.9" stroke-dasharray="3 2.5"><circle cx="12" cy="12" r="10"/></svg></span>';
 
-const LEGEND_CLOSED_KEY = 'alertServer.legendClosed';
+const legendKey = () => (isCompact() ? 'alertServer.legendClosedSmall' : 'alertServer.legendClosed');
 
 function readLegendClosed() {
     try {
-        return localStorage.getItem(LEGEND_CLOSED_KEY) === '1';
+        const saved = localStorage.getItem(legendKey());
+        return saved === null ? isCompact() : saved === '1';
     } catch (err) {
-        return false;
+        return isCompact();
     }
+}
+
+function keepOffControls(container) {
+    container.classList.remove('legend-aside');
+    const controls = container.closest('.leaflet-container')?.querySelector('.leaflet-top.leaflet-left');
+    if (!controls || !container.offsetWidth) return;
+    const lowest = Math.max(0, ...[...controls.querySelectorAll('a')].map((button) => button.getBoundingClientRect()).filter((box) => box.width).map((box) => box.bottom));
+    container.classList.toggle('legend-aside', container.getBoundingClientRect().top < lowest + 6);
 }
 
 function buildLegend(strings) {
@@ -382,12 +392,19 @@ function buildLegend(strings) {
         container.classList.toggle('legend-closed', readLegendClosed());
         container.addEventListener('click', () => {
             const closed = container.classList.toggle('legend-closed');
+            keepOffControls(container);
             try {
-                localStorage.setItem(LEGEND_CLOSED_KEY, closed ? '1' : '0');
+                localStorage.setItem(legendKey(), closed ? '1' : '0');
             } catch (err) {
                 void err;
             }
         });
+        const refit = () => {
+            container.classList.toggle('legend-closed', readLegendClosed());
+            requestAnimationFrame(() => keepOffControls(container));
+        };
+        window.matchMedia(COMPACT).addEventListener('change', refit);
+        window.addEventListener('resize', refit);
         legend.update({ confirmedTypeKeys: [], uncertainTypeKeys: [], hasApprox: false, hasTrail: false, hasForecast: false });
         return container;
     };
@@ -398,6 +415,7 @@ function buildLegend(strings) {
         if (legend.override !== null) {
             container.style.display = legend.override ? '' : 'none';
             container.innerHTML = legend.override || '';
+            keepOffControls(container);
             return;
         }
         const confirmedKeys = ALL_TYPE_KEYS.filter((key) => confirmedTypeKeys.includes(key));
@@ -428,6 +446,7 @@ function buildLegend(strings) {
             ? `<div class="legend-row">${FORECAST_SWATCH_HTML}<span>${escapeHtml(strings.liveMapLegendForecast)}</span></div>`
             : '';
         container.innerHTML = `<div class="legend-title">${escapeHtml(strings.liveMapLegendTitle)}</div>${confirmedRows}${uncertainRows}${approxRow}${trailRow}${forecastRow}`;
+        keepOffControls(container);
     };
 
     return legend;
@@ -553,6 +572,9 @@ function startNeptunLayer(map, strings, language, onCountChange, readyPromise) {
     }
 
     if (selectHandler) map.on('click', clearSelectedThreat);
+    map.on('threatdeselect', () => {
+        selectedThreatId = null;
+    });
 
     function collapseExpanded() {
         if (!expanded) return;

@@ -272,21 +272,6 @@
 
     let threatSelectHandler = null;
 
-    function kyivFitInsets() {
-        const mapEl = document.getElementById('map');
-        const bar = document.getElementById('statusBar');
-        if (!mapEl || !bar) return null;
-        const mapRect = mapEl.getBoundingClientRect();
-        const barRect = bar.getBoundingClientRect();
-        if (window.innerWidth <= 560) {
-            const head = document.querySelector('.kt-feedhead');
-            const feedHeight = head ? head.getBoundingClientRect().height : 36;
-            return { topLeft: [0, barRect.bottom - mapRect.top + feedHeight + 14], bottomRight: [0, 0] };
-        }
-        if (window.innerHeight <= 500) return { topLeft: [56, 0], bottomRight: [barRect.width + 20, 0] };
-        return null;
-    }
-
     const THUMBNAIL_WIDTH = 240;
     let snapshotLib = null;
 
@@ -390,7 +375,6 @@
     }
 
     window.alertServerLiveMap = {
-        kyivFitInsets,
         hasKyivSource: () => Boolean(features.kyiv),
         kyivTilesUrl: new URL('tiles/kyiv-wide.pmtiles', location.href).href,
         detailTilesUrl: new URL('tiles/ukraine-lite.pmtiles', location.href).href,
@@ -402,11 +386,12 @@
             if (threatSelectHandler) threatSelectHandler(info, latlng, updateOnly);
         },
         minZoom: 3,
+        kyivMaxZoom: 15,
         get threatIconScale() {
-            return window.matchMedia('(max-width: 560px), (max-height: 500px)').matches ? 0.75 : 1;
+            return window.matchMedia('(max-width: 560px), (max-height: 500px)').matches ? 0.75 : window.matchMedia('(max-width: 960px), (max-height: 640px)').matches ? 0.85 : 1;
         },
         get clusterIconScale() {
-            return window.matchMedia('(max-width: 560px), (max-height: 500px)').matches ? 0.7 : 1;
+            return window.matchMedia('(max-width: 560px), (max-height: 500px)').matches ? 0.7 : window.matchMedia('(max-width: 960px), (max-height: 640px)').matches ? 0.85 : 1;
         },
         getStrings () {
             return ready.then(() => {

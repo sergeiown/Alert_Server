@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE for details.
 
 import { buildAddressSearch } from './outageAddress.js';
+import { buildViewSwitch, readView } from './viewSwitch.js';
 import { normalizeOblastName, oblastDisplayName } from '../liveMap/regionNameUtils.js';
 
 const STALE_MS = 60 * 60 * 1000;
@@ -11,22 +12,6 @@ const ZONE = { timeZone: 'Europe/Kyiv' };
 const VIEW_KEY = 'alertServer.outageView';
 const openedRows = new Set();
 let askQueueFor = null;
-
-function readView() {
-    try {
-        return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'tiles';
-    } catch (err) {
-        return 'tiles';
-    }
-}
-
-function saveView(view) {
-    try {
-        localStorage.setItem(VIEW_KEY, view);
-    } catch (err) {
-        void err;
-    }
-}
 
 function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -199,24 +184,11 @@ export function buildOutagesTab({ outages, picks, mine, names }, strings, isEngl
         return { button, place };
     };
 
-    const view = chosen.length > 1 ? readView() : 'tiles';
-    if (chosen.length > 1) {
-        const tabs = element('div', 'ui-tabs outage-view');
-        tabs.setAttribute('role', 'group');
-        [['tiles', strings.statusViewTiles], ['list', strings.statusViewList]].forEach(([mode, text]) => {
-            const tab = element('button', `ui-tab${view === mode ? ' active' : ''}`, text);
-            tab.type = 'button';
-            tab.setAttribute('aria-pressed', String(view === mode));
-            tab.addEventListener('click', () => {
-                if (view === mode) return;
-                saveView(mode);
-                redraw();
-            });
-            tabs.appendChild(tab);
-        });
+    const view = readView(VIEW_KEY);
+    if (chosen.length) {
         const line = element('div', 'outage-top');
         if (bar.isConnected || bar.parentNode === root) line.appendChild(bar);
-        line.appendChild(tabs);
+        line.appendChild(buildViewSwitch(VIEW_KEY, strings, redraw));
         root.appendChild(line);
     }
 

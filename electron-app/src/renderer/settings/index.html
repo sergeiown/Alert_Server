@@ -137,7 +137,30 @@
                         <legend id="settingsGroupNotifications"></legend>
                         <label class="check opt">
                             <span class="opt-text"><span class="opt-title" id="visualNotificationsLabel"></span><span class="opt-hint" id="visualNotificationsHint"></span></span>
-                            <input type="checkbox" id="visualNotificationsEnabled" />
+                            <span class="opt-control">
+                                <input type="checkbox" id="visualNotificationsEnabled" />
+                                <svg class="toast-demo" viewBox="0 0 124 76" width="124" height="76" aria-hidden="true">
+                                    <defs><clipPath id="toastDemoScreen"><rect x="3" y="3" width="118" height="70" rx="5" /></clipPath></defs>
+                                    <rect class="demo-frame" x="1" y="1" width="122" height="74" rx="7" />
+                                    <g clip-path="url(#toastDemoScreen)">
+                                        <rect class="demo-desk" x="3" y="3" width="118" height="70" />
+                                        <rect class="demo-window" x="12" y="11" width="52" height="34" rx="3" />
+                                        <path class="demo-window-bar" d="M12 14a3 3 0 0 1 3-3h46a3 3 0 0 1 3 3v3H12z" />
+                                        <g class="demo-toast">
+                                            <rect class="demo-toast-card" x="65" y="33" width="52" height="25" rx="4" />
+                                            <circle class="demo-toast-icon" cx="74" cy="45.5" r="5" />
+                                            <path class="demo-toast-title" d="M83 42h27" />
+                                            <path class="demo-toast-text" d="M83 47h29M83 51.5h18" />
+                                        </g>
+                                        <rect class="demo-taskbar" x="3" y="63" width="118" height="10" />
+                                        <path class="demo-start" d="M46 65.5h2.3v2.3H46zM49 65.5h2.3v2.3H49zM46 68.5h2.3v2.3H46zM49 68.5h2.3v2.3H49z" />
+                                        <rect class="demo-app" x="55" y="65.5" width="5" height="5" rx="1.2" />
+                                        <rect class="demo-app" x="63" y="65.5" width="5" height="5" rx="1.2" />
+                                        <rect class="demo-app" x="71" y="65.5" width="5" height="5" rx="1.2" />
+                                        <path class="demo-clock" d="M106 66.5h10M108 69.5h8" />
+                                    </g>
+                                </svg>
+                            </span>
                         </label>
                         <h3 class="group-heading" id="notifyWhatHeading"></h3>
                         <label class="check opt">

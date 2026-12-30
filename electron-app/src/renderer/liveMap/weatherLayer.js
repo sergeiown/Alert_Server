@@ -3,7 +3,7 @@
 
 import { degrees, weatherSvg } from '../shared/weatherIcon.js';
 import { OBLAST_MIN_ZOOM, RAION_MIN_ZOOM } from './zoomTiers.js';
-import { isCompact, overlap, threatBoxes, visibleLabels } from './crowd.js';
+import { isCompact, isPhone, overlap, threatBoxes, visibleLabels } from './crowd.js';
 
 const REFRESH_MS = 10 * 60 * 1000;
 const RETRY_MS = 60 * 1000;
@@ -128,7 +128,7 @@ const WeatherLayer = L.LayerGroup.extend({
     _place: function () {
         if (!this._map || this._kyivMode) return;
         const compact = isCompact();
-        const wholeCountry = compact && this._map.getZoom() < this._map.getMinZoom() + COUNTRY_ZOOM_SPAN;
+        const wholeCountry = isPhone() && this._map.getZoom() < this._map.getMinZoom() + COUNTRY_ZOOM_SPAN;
         const rankOf = (chip) => {
             const place = MAIN_CITIES.indexOf(Number(chip.dataset.uid));
             return place < 0 ? MAIN_CITIES.length : place;

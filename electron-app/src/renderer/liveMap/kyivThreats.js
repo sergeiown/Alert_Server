@@ -273,7 +273,7 @@ const clipForecast = (points, from, capKm) => {
     return out;
 };
 
-function startKyivThreatsLayer(map, { language = 'Українська', onSourceChange = () => {}, onLegendChange = () => {}, onCountChange = () => {}, onPlacelessChange = () => {}, viewCenter = KYIV_CENTER, refitBase = () => {} } = {}) {
+function startKyivThreatsLayer(map, { language = 'Українська', onSourceChange = () => {}, onLegendChange = () => {}, onCountChange = () => {}, onPlacelessChange = () => {}, onFeedLayout = () => {}, viewCenter = KYIV_CENTER, refitBase = () => {} } = {}) {
     const L = window.L;
     const lang = language === 'English' ? 'en' : 'uk';
     ensureIconDefs();
@@ -562,6 +562,7 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
 
     const FEED_GAP_PX = 16;
     const FEED_MIN_PX = 120;
+    const STACKED_LIST_PX = 190;
     const fitFeedHeight = () => {
         const list = feedBox.querySelector('.kt-feedlist');
         if (!list) return;
@@ -570,6 +571,8 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         let bottomLimit = mapRect.height - FEED_GAP_PX;
         const hint = container.querySelector('.leaflet-bottom.leaflet-right .threat-hint');
         if (hint && hint.offsetParent) bottomLimit = hint.getBoundingClientRect().top - mapRect.top - FEED_GAP_PX;
+        const stacked = feedBox.getBoundingClientRect().width > mapRect.width * 0.6 || (mapRect.width < 720 && mapRect.width < mapRect.height * 0.95);
+        if (stacked) bottomLimit = Math.min(bottomLimit, Math.max(mapRect.height - mapRect.width, listTop + STACKED_LIST_PX));
         const room = Math.max(FEED_MIN_PX, bottomLimit - listTop);
         list.style.maxHeight = `${Math.round(room)}px`;
     };
@@ -795,6 +798,7 @@ function startKyivThreatsLayer(map, { language = 'Українська', onSourc
         }
         const badges = renderBanners();
         renderFeed(badges);
+        onFeedLayout();
         renderInfoCard();
         publishLegend();
         const visible = (t) => !isStrategic(t) && (drawable(t) || (isAdvisory(t) && (t.sourceCount ?? 1) >= 2));

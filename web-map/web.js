@@ -99,7 +99,7 @@
     }
 
     syncThemeColor();
-    window.matchMedia('(max-height: 500px)').addEventListener('change', syncThemeColor);
+    window.matchMedia('(max-width: 560px), (max-height: 500px)').addEventListener('change', syncThemeColor);
 
     document.getElementById('webNotice').textContent = text.notice;
 
@@ -157,8 +157,10 @@
     const threatClose = document.getElementById('threatClose');
     threatClose.setAttribute('aria-label', text.close);
 
+    let sheetShowsThreat = false;
     function hideThreatSheet() {
         threatSheet.hidden = true;
+        sheetShowsThreat = false;
     }
 
     threatClose.addEventListener('click', hideThreatSheet);
@@ -185,10 +187,11 @@
 
         window.alertMapWeb.setThreatSelectHandler((info, latlng, updateOnly) => {
             if (!info) {
-                hideThreatSheet();
+                if (sheetShowsThreat) hideThreatSheet();
                 return;
             }
-            if (updateOnly && threatSheet.hidden) return;
+            if (updateOnly && (threatSheet.hidden || !sheetShowsThreat)) return;
+            sheetShowsThreat = true;
             showSheet(info, latlng, updateOnly);
         });
 
@@ -200,6 +203,8 @@
             const info = content.innerHTML;
             const latlng = popup.getLatLng();
             api.map.closePopup(popup);
+            sheetShowsThreat = false;
+            api.map.fire('threatdeselect');
             showSheet(info, latlng, false);
         });
 

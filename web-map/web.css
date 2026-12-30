@@ -175,7 +175,7 @@ a.web-chip {
     cursor: pointer;
 }
 
-@media (max-width: 560px), (max-height: 500px) {
+@media (max-width: 960px), (max-height: 640px) {
     #webCreditsShort {
         display: inline-block;
     }
@@ -339,23 +339,46 @@ a.web-chip {
     }
 }
 
-@media (max-height: 500px) {
-    html,
-    body {
-        background: var(--map-ground);
-    }
+html,
+body,
+#map {
+    background: var(--map-ground);
+}
 
-    #map {
-        background: var(--map-ground);
-    }
-
+@media (min-width: 561px), (max-height: 500px) {
     #webBar {
-        gap: 10px;
-        margin: 0 10px max(8px, env(safe-area-inset-bottom, 0px));
-        padding: 4px 8px;
+        margin: 0 10px max(10px, env(safe-area-inset-bottom, 0px));
+        padding: 6px 10px;
         border: 0;
         border-radius: 10px;
         box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    }
+}
+
+@media (min-width: 561px) and (max-width: 860px) and (min-height: 501px) {
+    #webBar {
+        flex-direction: column;
+        gap: 5px;
+    }
+
+    #webText {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: center;
+        gap: 0 14px;
+    }
+
+    #webNotice {
+        font-size: 11px;
+    }
+}
+
+@media (max-height: 500px) {
+    #webBar {
+        gap: 10px;
+        margin-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+        padding: 4px 8px;
     }
 
     #webNotice {
@@ -523,4 +546,38 @@ body {
     cursor: pointer;
     outline: none;
     -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 560px) and (max-height: 500px) {
+    #webBar {
+        flex-direction: row;
+        align-items: center;
+    }
+
+    #webChrome {
+        gap: 5px;
+    }
+
+    #webCredits {
+        text-align: right;
+    }
+}
+
+@media (max-width: 480px) and (max-height: 500px) {
+    #webGithub {
+        display: none;
+    }
+}
+
+@media (max-height: 240px) {
+    #webChrome {
+        display: none;
+    }
+
+    #webBar {
+        margin-bottom: 4px;
+        padding: 0 8px;
+        background: none;
+        box-shadow: none;
+    }
 }
