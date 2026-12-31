@@ -34,6 +34,7 @@ const defaultSettings = {
     minimizeToTrayOnClose: true,
     showHubOnStartup: true,
     firstRunPending: false,
+    lastVersion: '',
     outagePicks: null,
 };
 

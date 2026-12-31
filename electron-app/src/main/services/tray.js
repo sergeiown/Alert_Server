@@ -2,7 +2,7 @@
 // Licensed under the MIT License. See LICENSE for details.
 
 const fs = require('fs');
-const { Tray, Menu, app, Notification, nativeImage, nativeTheme, screen } = require('electron');
+const { Tray, Menu, app, nativeImage, nativeTheme, screen } = require('electron');
 const { getResourcePath } = require('./appPaths');
 const systemTheme = require('./systemTheme');
 const { openSettingsWindow } = require('../windows/settingsWindow');
@@ -207,11 +207,6 @@ function createTray() {
     systemTheme.onSystemThemeChange(refreshIconForCurrentState);
     systemTheme.start();
     screen.on('display-metrics-changed', refreshIconForCurrentState);
-
-    new Notification({
-        title: t('notificationStartTitle', language),
-        body: t('notificationStartBody', language),
-    }).show();
 
     return trayInstance;
 }

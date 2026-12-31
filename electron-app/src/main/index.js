@@ -43,6 +43,7 @@ const { startServerNotices } = require('./services/serverNotice');
 const { installHandlers } = require('./services/crashRestart');
 const { startConnectivityMonitor } = require('./services/connectivityMonitor');
 const { delayedCheckForUpdates } = require('./services/updater');
+const { announceUpdate } = require('./services/updateNotice');
 const { guardNavigation } = require('./services/externalLinks');
 const { getLiveMapWindow } = require('./windows/liveMapWindow');
 const { showHub, openSettingsAt } = require('./windows/hubWindow');
@@ -55,11 +56,6 @@ if (!app.requestSingleInstanceLock()) {
 
 app.on('second-instance', (event, argv) => {
     firstRun.repeatIfAsked(argv);
-    const { language } = settingsStore.getSettings();
-    new Notification({
-        title: t('notificationStartTitle', language),
-        body: t('notificationAlreadyRunningBody', language),
-    }).show();
     logEvent('Second launch attempt ignored: the application is already running', 'INFO');
     showHub('home');
 });
@@ -124,6 +120,7 @@ app.whenReady().then(() => {
     registerDialogIpc();
 
     createTray();
+    announceUpdate();
     warnAboutLostRegions();
     if (settingsStore.getSettings().showHubOnStartup || firstRun.isPending()) showHub('home');
     delayedCheckForUpdates();
