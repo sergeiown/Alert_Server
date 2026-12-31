@@ -35,7 +35,6 @@ const newsOf = (source) => sourceWatch.getReport().news.filter((item) => item.so
 const reportOf = (name) => sourceWatch.getReport().sources.find((source) => source.name === name);
 
 const pages = {
-    'https://neptun.in.ua/sdk/build-manifest.json': '{"sources":{"contract.ts":"aaaaaaaaaaaaaaaaaaaa","client.ts":"1"}}',
     'https://neptun.in.ua/api-terms': '<h1>Умови</h1><p>Оновлено: 9 липня 2026</p>',
     'https://devs.alerts.in.ua/': '<p>12 запитів на хвилину</p>',
     'https://pypi.org/pypi/alerts-in-ua/json': '{"info":{"version":"0.4.0"}}',
@@ -137,9 +136,9 @@ const waitForHour = (hour) => {
     await check('pages are read at once, then once a day after five in the morning', async () => {
         waitForHour(12);
         await daily();
-        assert.strictEqual(requests.length, 5);
+        assert.strictEqual(requests.length, 4);
         assert.deepStrictEqual(sourceWatch.getReport().news, []);
-        assert.deepStrictEqual(sourceWatch.getReport().pages.map((page) => page.error), [null, null, null, null, null, null]);
+        assert.deepStrictEqual(sourceWatch.getReport().pages.map((page) => page.error), [null, null, null, null, null]);
         assert.deepStrictEqual(pageOf('ukrainealarm-regions').unknown, []);
 
         requests = [];
@@ -150,7 +149,7 @@ const waitForHour = (hour) => {
         assert.deepStrictEqual(requests, []);
         waitForHour(5);
         await daily();
-        assert.strictEqual(requests.length, 5);
+        assert.strictEqual(requests.length, 4);
     });
 
     await check('a changed page shows what was added and removed', async () => {

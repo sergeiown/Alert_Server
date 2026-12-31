@@ -72,6 +72,10 @@ assert.deepStrictEqual(parsed, { title: 'КМВА', posts: [{ id: 7, at: Date.pa
     assert.strictEqual(await service.refresh('a'), false);
     pages.a = new Error('network');
     assert.strictEqual(await service.refresh('a'), true);
-    assert.strictEqual(warnings.length, 3);
+    assert.strictEqual(warnings.length, 0);
+    clock += 60 * 60 * 1000;
+    await service.refresh('a');
+    await service.refresh('b');
+    assert.strictEqual(warnings.length, 2);
     console.log('authorities: ok');
 })();

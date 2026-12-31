@@ -126,6 +126,9 @@ Object.values(LIMITED).forEach((entry) => assert.match(entry.url, /^https:\/\//)
     broken = true;
     clock += 60 * 60 * 1000;
     await service.refreshAll();
+    assert.strictEqual(warnings.length, 0);
+    clock += 60 * 60 * 1000;
+    await service.refreshAll();
     await service.refreshAll();
     assert.strictEqual(service.describe('31').checkedAt, NOW);
     assert.strictEqual(warnings.length, 1);

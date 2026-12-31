@@ -103,12 +103,6 @@ function textLines(html) {
         .filter(Boolean);
 }
 
-function manifestLines(json) {
-    return Object.entries(JSON.parse(json).sources || {})
-        .filter(([file]) => file === 'contract.ts')
-        .map(([file, sha]) => `${file} ${String(sha).slice(0, 16)}`);
-}
-
 function libraryLines(json) {
     return [`alerts-in-ua ${JSON.parse(json).info.version}`];
 }
@@ -131,7 +125,6 @@ function regionLines(json) {
 }
 
 const PAGES = [
-    { key: 'neptun-contract', url: 'https://neptun.in.ua/sdk/build-manifest.json', lines: manifestLines },
     { key: 'neptun-terms', url: 'https://neptun.in.ua/api-terms', lines: textLines },
     { key: 'alertsinua-docs', url: 'https://devs.alerts.in.ua/', lines: textLines },
     { key: 'alertsinua-library', url: 'https://pypi.org/pypi/alerts-in-ua/json', lines: libraryLines },
