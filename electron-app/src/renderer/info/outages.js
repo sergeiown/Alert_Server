@@ -1,6 +1,7 @@
 // Copyright (c) 2024-2027 Serhii I. Myshko
 // Licensed under the MIT License. See LICENSE for details.
 
+import { attachBarTip } from './barTip.js';
 import { buildAddressSearch } from './outageAddress.js';
 import { buildViewSwitch, readView } from './viewSwitch.js';
 import { normalizeOblastName, oblastDisplayName } from '../liveMap/regionNameUtils.js';
@@ -10,7 +11,7 @@ const MAX_PICKS = 12;
 const DAY_MINUTES = 24 * 60;
 const ZONE = { timeZone: 'Europe/Kyiv' };
 const VIEW_KEY = 'alertServer.outageView';
-const openedRows = new Set();
+let openedRow = null;
 let askQueueFor = null;
 
 function element(tag, className, text) {
@@ -35,6 +36,14 @@ function joinDays(today, tomorrow) {
         else joined.push([from, to, kind]);
         return joined;
     }, []);
+}
+
+function spanAt(intervals, minute) {
+    const inside = intervals.find(([from, to]) => from <= minute && minute < to);
+    if (inside) return inside;
+    const from = Math.max(0, ...intervals.map(([, to]) => to).filter((to) => to <= minute));
+    const to = Math.min(DAY_MINUTES, ...intervals.map(([start]) => start).filter((start) => start > minute));
+    return [from, to, 'on'];
 }
 
 export function buildOutagesTab({ outages, picks, mine, names }, strings, isEnglish, onChange, redraw) {
@@ -91,6 +100,12 @@ export function buildOutagesTab({ outages, picks, mine, names }, strings, isEngl
         return bar;
     };
 
+    const tipText = (intervals) => (share) => {
+        const [from, to, kind] = spanAt(intervals, share * DAY_MINUTES);
+        const text = { off: strings.infoOutageTipOff, maybe: strings.infoOutageTipMaybe, on: strings.infoOutageTipOn }[kind];
+        return [`${clock(from)}-${clock(to)}`, text.replace('{hours}', ((to - from) / 60).toLocaleString(locale, { maximumFractionDigits: 1 }))];
+    };
+
     const dayRow = (label, intervals, isToday) => {
         const row = element('div', 'outage-day');
         const head = element('div', 'outage-day-head');
@@ -103,7 +118,9 @@ export function buildOutagesTab({ outages, picks, mine, names }, strings, isEngl
         const off = intervals.filter(([, , kind]) => kind === 'off').reduce((sum, [from, to]) => sum + to - from, 0);
         if (off) head.appendChild(element('span', '', strings.infoOutageHours.replace('{hours}', (off / 60).toLocaleString(locale))));
         else if (!intervals.length) head.appendChild(element('span', '', strings.infoOutageDayNone));
-        row.appendChild(barOf(intervals, isToday));
+        const bar = barOf(intervals, isToday);
+        attachBarTip(bar, tipText(intervals));
+        row.appendChild(bar);
         const scale = element('div', 'outage-scale');
         [0, 6, 12, 18, 24].forEach((hour) => scale.appendChild(element('span', '', String(hour))));
         row.appendChild(scale);
@@ -164,7 +181,7 @@ export function buildOutagesTab({ outages, picks, mine, names }, strings, isEngl
     const addRegion = (value) => {
         if (!value) return;
         const uid = Number(value);
-        openedRows.add(uid);
+        openedRow = uid;
         askQueueFor = uid;
         onChange([...chosen, { uid, queue: '' }]);
     };
@@ -209,6 +226,7 @@ export function buildOutagesTab({ outages, picks, mine, names }, strings, isEngl
         return { ...stateOf(hoursToday, hoursTomorrow), today: hoursToday, tomorrow: hoursTomorrow || null };
     };
 
+    const toggles = new Map();
     const buildRow = (region, queue, card) => {
         const row = element('article', 'outage-row ui-card');
         const brief = briefOf(region, queue);
@@ -233,14 +251,17 @@ export function buildOutagesTab({ outages, picks, mine, names }, strings, isEngl
             if (open) row.appendChild(card);
             else card.remove();
         };
+        toggles.set(region.uid, show);
         head.addEventListener('click', () => {
-            const open = !openedRows.has(region.uid);
-            if (open) openedRows.add(region.uid);
-            else openedRows.delete(region.uid);
-            show(open);
+            const previous = openedRow;
+            openedRow = previous === region.uid ? null : region.uid;
+            if (toggles.has(previous)) toggles.get(previous)(false);
+            if (openedRow === null) return;
+            show(true);
+            row.scrollIntoView({ block: 'nearest' });
         });
         row.appendChild(head);
-        show(openedRows.has(region.uid));
+        show(openedRow === region.uid);
         return row;
     };
 

@@ -689,6 +689,23 @@ details.info-section summary {
     background: var(--card-text);
 }
 
+.bar-tip {
+    position: fixed;
+    z-index: 20;
+    display: grid;
+    gap: 1px;
+    padding: 6px 10px;
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    background: var(--card-bg);
+    color: var(--card-text);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
 .outage-scale {
     display: flex;
     justify-content: space-between;
